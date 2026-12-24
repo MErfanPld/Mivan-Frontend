@@ -712,7 +712,7 @@ body:has(.nav-panel[open]) {
   margin-inline-start: -4%;
   aspect-ratio: 1;
 }
-.collage img,
+.collage .detail-photo,
 .detail-label {
   position: absolute;
   width: 76%;
@@ -727,7 +727,29 @@ body:has(.nav-panel[open]) {
   scale: -1 1;
   background: var(--tone) 15% 86% / 460% auto no-repeat;
 }
+.detail-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.photo-limona img,
+.photo-menta img,
+.photo-colamo img,
+.photo-vitavan img {
+  transform: scale(2.65);
+  transform-origin: 50% 45%;
+}
+.photo-limona img {
+  transform-origin: 7% 36%;
+}
+.photo-colamo img {
+  transform-origin: 93% 42%;
+}
+.photo-vitavan img {
+  transform-origin: 79% 50%;
+}
 .detail-photo {
+  overflow: hidden;
   inset-inline-start: 0;
   top: 0;
 }

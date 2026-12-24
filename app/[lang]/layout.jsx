@@ -1,4 +1,5 @@
 import "../style.css";
+import "../editorial.css";
 import { media } from "../data";
 export const metadata = {
   metadataBase: new URL(

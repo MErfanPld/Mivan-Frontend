@@ -1,3 +1,4 @@
+import { pages } from "./editorial.js";
 import { articles } from "./articles.js";
 export const base = "";
 export const media = (n) => base + "/media/" + n;
@@ -131,6 +132,7 @@ export const labels = {
   },
 };
 export const routes = [
+  ...Object.keys(pages),
   "",
   "drinks",
   "drinks/malt",
@@ -184,6 +186,15 @@ export const homeFilms = [
 ];
 
 export function information(l, route) {
+  const page = pages[route];
+  if (page)
+    return [
+      page.image,
+      page.title[l],
+      page.body[l],
+      "contact",
+      labels[l].contact,
+    ];
   const pick = choose;
   return {
     story: [

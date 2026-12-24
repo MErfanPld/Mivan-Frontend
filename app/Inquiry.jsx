@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { api } from "./api";
-import { choose } from "./data";
+import { choose, url } from "./data";
 export default function Inquiry({ l, route }) {
   const t = (a, b) => choose(l, a, b),
     [msg, set] = useState("");
@@ -15,12 +15,7 @@ export default function Inquiry({ l, route }) {
         try {
           await api.inquire({ ...d, language: l });
           f.reset();
-          set(
-            t(
-              "Saved on this device only. Nothing was sent.",
-              "حُفظ على هذا الجهاز فقط ولم يُرسل.",
-            ),
-          );
+          window.location.assign(url(l, "trade/thank-you"));
         } catch {
           set(t("Unable to save", "تعذر الحفظ"));
         }

@@ -1,4 +1,5 @@
 "use client";
+import { copy, taste } from "./editorial";
 import { useEffect, useRef, useState } from "react";
 import {
   more,
@@ -57,7 +58,7 @@ export function Navigation({ l, paths, light }) {
     opener = useRef(null);
   const [section, setSection] = useState(""),
     [group, setGroup] = useState("");
-  const sections = ["drinks", "story", "trade", "articles", "contact"];
+  const sections = ["drinks", "story", "trade", "contact"];
   function close() {
     ref.current.close();
     opener.current.focus();
@@ -79,8 +80,22 @@ export function Navigation({ l, paths, light }) {
   const [production, quality, gallery, catalogs] = more(l);
   const links =
     section === "story"
-      ? [["story", L.story], production, quality, gallery]
-      : [["trade", L.trade], catalogs, ["contact", L.contact]];
+      ? [
+          ["story", L.story],
+          production,
+          quality,
+          ["experience", copy.experience[l]],
+          ["articles", L.articles],
+          gallery,
+        ]
+      : [
+          ["trade", copy.overview[l]],
+          ["trade/distribution", copy.distribution[l]],
+          ["trade/export", copy.export[l]],
+          quality,
+          catalogs,
+          ["contact", L.contact],
+        ];
   const mark = (dark, cls) => (
     <a className={cls} href={url(l)}>
       <img
@@ -365,23 +380,48 @@ export function ProductGallery({ p, l }) {
           className="detail-label"
           style={{ backgroundImage: "url(" + macro + ")" }}
         />
-        <img
-          className="detail-photo"
-          src={media(
-            p.asset === "original"
-              ? "film-story-mobile.webp"
-              : p.asset === "vitavan"
-                ? "film-trade-mobile.webp"
-                : "mivan-citrus-editorial.webp",
-          )}
-          style={{
-            objectPosition: { limona: "0%", menta: "50%", colamo: "100%" }[
-              p.asset
-            ],
-          }}
-          alt=""
-        />
+        <span className={"detail-photo photo-" + p.asset}>
+          <img
+            src={media(
+              p.asset === "original"
+                ? "film-story-mobile.webp"
+                : p.asset === "vitavan"
+                  ? "film-trade-mobile.webp"
+                  : "mivan-citrus-editorial.webp",
+            )}
+            alt=""
+          />
+        </span>
       </span>
     </button>
+  );
+}
+
+export function FlavourFinder({ l }) {
+  const [active, set] = useState(products[0]);
+  return (
+    <section id="flavours" className="finder">
+      <div>
+        <h2 className="eyebrow">{copy.experience[l]}</h2>
+        {products.map((p) => (
+          <button
+            key={p.slug}
+            aria-pressed={p === active}
+            onClick={() => set(p)}
+          >
+            {taste[p.asset][l]}
+          </button>
+        ))}
+      </div>
+      <a
+        key={active.slug}
+        href={productURL(l, active)}
+        style={{ "--tone": active.color }}
+      >
+        <img src={media("cut-" + active.asset + ".webp")} alt={active.n[l]} />
+        <h3>{active.n[l]}</h3>
+        <span className="text-link">{copy.discover[l]}</span>
+      </a>
+    </section>
   );
 }
