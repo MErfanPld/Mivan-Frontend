@@ -1,5 +1,9 @@
 import "../style.css";
 import "../editorial.css";
+import "../navigation-refined.css";
+import "../collection-refined.css";
+import "../brand-refined.css";
+import "../site-refined.css";
 import { media } from "../data";
 export const metadata = {
   metadataBase: new URL(

@@ -1,0 +1,163 @@
+/* Editorial consistency: preserve MIVAN assets, responsive layout and locale. */
+.home-scenes .screen {
+  min-height: 100svh;
+}
+.home-scenes .screen-copy {
+  max-width: min(810px, 86%);
+  width: 100%;
+  padding: clamp(110px, 12vh, 160px) 25px;
+}
+.home-scenes .screen-copy h1, .home-scenes .screen-copy h2 {
+  max-width: 16ch;
+  margin-inline: auto;
+  font-weight: 370;
+}
+.home-scenes .screen-copy .eyebrow {
+  margin-bottom: 15px;
+}
+.home-scenes .screen-copy .button {
+  min-height: 44px;
+  margin-top: 37px;
+  padding-inline: 25px;
+}
+#explore { padding-block: clamp(64px, 8vw, 105px) clamp(70px, 9vw, 132px); }
+#explore .feature-grid { gap: clamp(20px, 3vw, 42px); max-width: 1180px; }
+#explore .feature { min-width: 0; }
+#explore .feature img { aspect-ratio: 1.1; }
+#explore .feature h3 { font-size: clamp(22px, 2.2vw, 29px); }
+#explore .feature p { margin-top: 11px; line-height: 1.5; }
+.product-facts-table {
+  border-collapse: collapse;
+  width: min(650px, 100%);
+  margin: 35px auto 0;
+  color: inherit;
+  font-size: 15px;
+  text-align: start;
+}
+.product-facts-table :is(th,td) {
+  width: 50%;
+  border-block-end: 1px solid currentColor;
+  vertical-align: top;
+  padding: 18px 15px;
+}
+.product-facts-table th { font-weight: 500; }
+.product-facts-table td { font-weight: 350; }
+.product-facts-table tr:first-child :is(th,td) { border-block-start: 1px solid currentColor; }
+.sitemap-tree {
+  margin-block-start: 30px;
+  max-width: 720px;
+}
+.sitemap-tree > ul { margin: 0; padding-inline-start: 0; list-style: none; }
+.sitemap-tree > ul > li { padding-block: 13px; border-block-end: 1px solid #e8e8e8; }
+.sitemap-tree > ul > li > a { font-weight: 500; font-size: 19px; }
+.sitemap-tree ul ul {
+  padding-inline-start: 25px;
+  margin: 10px 0 0;
+  list-style: disc;
+  line-height: 1.6;
+}
+.sitemap-tree li li { margin-block: 6px; }
+.utility:not(.sitemap) {
+  max-width: 800px;
+  padding-block: clamp(145px, 16vw, 190px) clamp(90px, 13vw, 164px);
+}
+.utility:not(.sitemap) h1 { margin-bottom: 42px; }
+.utility:not(.sitemap) h2 { font-size: 18px; font-weight: 500; margin-top: 40px; }
+.utility:not(.sitemap) p { line-height: 1.65; }
+.utility:not(.sitemap) a { text-decoration: underline; text-underline-offset: 3px; }
+.public-footer {
+  background: #f7f7f6;
+  padding-block: 55px 38px;
+}
+.public-footer > img {
+  width: 85px; height: 85px;
+  margin-bottom: 32px;
+  object-fit: contain;
+}
+.public-footer .foot-main { gap: 14px clamp(22px, 4vw, 56px); }
+.public-footer .foot-extra { gap: 10px clamp(16px, 3vw, 32px); }
+.public-footer .foot-sub {
+  margin-top: 30px;
+  padding-top: 19px;
+  max-width: 780px;
+  border-top: 1px solid #dcdcdc;
+  gap: 11px 26px;
+}
+.public-footer .up { top: 44%; }
+.public-footer small { margin-top: 20px; }
+[dir="rtl"] .home-scenes .screen-copy :is(h1,h2) { line-height: 1.45; }
+@media (max-width:760px) {
+  .home-scenes .screen-copy { max-width: 96%; padding-inline: 17px; }
+  .home-scenes .screen-copy .eyebrow { font-size: 13px; gap: 5px; }
+  .home-scenes .screen-copy .eyebrow::before, .home-scenes .screen-copy .eyebrow::after { flex-basis: 21px; }
+  .home-scenes .screen-copy .button { margin-top: 27px; min-height: 44px; }
+  .public-footer { padding-inline: 24px; padding-block: 46px 28px; }
+  .public-footer > img { width: 68px;height:68px; margin-bottom: 27px; }
+  .public-footer .up { top: 28px; width: 42px;height:42px; }
+  .public-footer .foot-main, .public-footer .foot-extra { gap: 13px 22px; }
+  .product-facts-table :is(th,td) { padding: 13px 9px; font-size: 14px; }
+  .sitemap-tree ul ul { padding-inline-start: 17px; }
+  .utility:not(.sitemap) { padding-inline: 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+
+/* Final adjustments after benchmark inspection: close the section rhythm. */
+main[data-route="drinks"] .range-summary {
+  padding-block: 35px 28px;
+  max-width: 760px;
+  line-height: 1.65;
+}
+main[data-route="drinks"] .collection { padding-bottom: 45px; }
+main[data-route="drinks"] .complete-collection { padding-top: 40px; }
+main[data-route="story"] .brand-opening,
+main[data-route="story"] .brand-story-close,
+main[data-route="story"] .brand-film-caption {
+  padding-block: clamp(55px, 6vw, 82px);
+}
+main[data-route="story"] .brand-editorial-panel {
+  max-width: 1170px;
+  margin-bottom: clamp(70px, 8vw, 115px);
+}
+main[data-route="story"] .complete-collection {
+  padding-block: clamp(65px, 6vw, 95px);
+}
+main[data-route="trade"] .brand-trade-range {
+  padding-block: clamp(60px, 6vw, 100px) 25px;
+}
+.brand-trade-range > h2 { font-size: clamp(28px, 3vw, 43px); }
+.trade-range-summary { margin: 24px auto 0; max-width: 620px; line-height: 1.65; }
+.brand-trade-range .refined-range-links { max-width: 1000px; }
+.brand-trade-range .refined-range-row { margin-bottom: clamp(45px, 6vw, 80px); }
+.brand-trade-range .refined-range-image { max-height: 560px; }
+.brand-contact-links { padding-top: 35px; }
+.brand-contact-links > .contact-still-life {
+  gap: clamp(16px, 3vw, 50px);
+  height: clamp(220px, 36vw, 380px);
+  margin: 0 auto clamp(35px, 6vw, 70px);
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  max-width: 700px;
+  padding-inline: 20px;
+}
+.contact-still-life img {
+  flex: 0 1 auto; height: 100%; max-height: 100%; width: auto; min-width: 0;
+  object-fit: contain;
+  filter: drop-shadow(8px 13px 10px #00000014);
+}
+.contact-still-life img:first-child { max-width: 63%; }
+.contact-still-life img:last-child { max-width: 32%; height: 91%; }
+main[data-route^="drinks/"] .facts {
+  position: relative; isolation: isolate; overflow: hidden;
+}
+main[data-route^="drinks/"] .facts::before {
+  content: ""; pointer-events: none; position: absolute; inset: 0; z-index: -1;
+  background: repeating-linear-gradient(45deg, transparent 0 45px, #ffffff35 46px 47px, transparent 48px 80px);
+  mask-image: radial-gradient(ellipse at center, transparent 35%, black 100%);
+}
+@media (max-width:760px) {
+  main[data-route="drinks"] .range-summary { padding-inline: 24px; }
+  .brand-trade-range .refined-range-row { margin-bottom: 40px; }
+  .brand-contact-links > .contact-still-life { height: min(60vw, 300px); }
+}

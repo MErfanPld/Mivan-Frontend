@@ -1,0 +1,261 @@
+/*
+ * Public navigation. Keep the desktop panel within a single half of the
+ * viewport and replace its contents at each level, just as on mobile.
+ * Layout uses logical sides so the drill-down follows the Arabic reading order.
+ */
+.nav-panel.refined-panel {
+  position: fixed;
+  inset: 0;
+  inset-inline-end: auto;
+  width: 50vw;
+  min-width: 0;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  background: #fff;
+  color: var(--ink);
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-shadow: 12px 0 45px #0002;
+}
+[dir="rtl"] .nav-panel.refined-panel {
+  box-shadow: -12px 0 45px #0002;
+}
+.nav-panel.refined-panel[open] {
+  animation: nav-panel-enter 0.42s cubic-bezier(0.22, 0.7, 0.25, 1) both;
+}
+.nav-panel.refined-panel::backdrop {
+  background: #0004;
+  backdrop-filter: none;
+  animation: nav-dim-in 0.35s ease-out both;
+}
+@keyframes nav-panel-enter {
+  from { opacity: 0; translate: -100% 0; }
+}
+[dir="rtl"] .nav-panel.refined-panel[open] {
+  animation-name: nav-panel-enter-rtl;
+}
+@keyframes nav-panel-enter-rtl {
+  from { opacity: 0; translate: 100% 0; }
+}
+@keyframes nav-dim-in {
+  from { opacity: 0; }
+}
+.nav-panel.refined-panel .nav-sheet {
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+  background: #fff;
+}
+.refined-panel .panel-top {
+  position: sticky;
+  inset-block-start: 0;
+  display: grid;
+  align-items: start;
+  grid-template-columns: 44px 1fr 44px;
+  min-height: 120px;
+  padding: 26px clamp(24px, 3vw, 48px) 12px;
+  z-index: 4;
+  background: #fff;
+}
+.nav-panel.refined-panel .panel-mark {
+  position: static;
+  justify-self: center;
+  filter: none;
+}
+.nav-panel.refined-panel .panel-mark img {
+  width: 76px;
+  height: 76px;
+}
+.nav-panel.refined-panel .panel-top :is(.previous, .close) {
+  position: relative;
+  inset: auto;
+  width: 44px;
+  height: 44px;
+}
+.refined-panel .panel-top .previous {
+  display: grid;
+  place-items: center;
+  justify-self: start;
+}
+.refined-panel .panel-top .previous i {
+  transform: rotate(135deg);
+  margin: 0;
+  border-width: 0 1px 1px 0;
+  width: 16px;
+  height: 16px;
+}
+[dir="rtl"] .refined-panel .panel-top .previous i {
+  transform: rotate(-45deg);
+}
+.refined-panel .panel-top .close {
+  justify-self: end;
+}
+.refined-panel .panel-top .close::before,
+.refined-panel .panel-top .close::after {
+  inset-inline-start: 10px;
+  inset-inline-end: auto;
+}
+.nav-panel.refined-panel .menu-levels {
+  flex: 1;
+  display: block;
+  width: 100%;
+  padding: clamp(42px, 8vh, 105px) clamp(36px, 6vw, 108px) 70px;
+}
+.nav-panel.refined-panel .menu-levels > .active-level {
+  width: 100%;
+  display: block;
+  max-width: none;
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+  animation: nav-level-in 0.3s ease-out both;
+}
+@keyframes nav-level-in {
+  from { opacity: 0; translate: 10px 0; }
+}
+[dir="rtl"] .nav-panel.refined-panel .menu-levels > .active-level {
+  animation-name: nav-level-in-rtl;
+}
+@keyframes nav-level-in-rtl {
+  from { opacity: 0; translate: -10px 0; }
+}
+.nav-panel.refined-panel .menu-levels :is(a, button, strong) {
+  max-width: none;
+  min-height: 64px;
+  line-height: 1.25;
+  gap: 18px;
+}
+.nav-panel.refined-panel .menu-levels .main-list :is(a, button) {
+  font-size: clamp(23px, 2.4vw, 36px);
+  font-weight: 300;
+}
+.nav-panel.refined-panel .menu-levels .active-level strong {
+  display: flex;
+  min-height: 52px;
+  margin-block-end: 9px;
+  font-size: clamp(25px, 2.4vw, 35px);
+  letter-spacing: 0.09em;
+  font-weight: 320;
+  padding-block-end: 17px;
+  border-bottom: 1px solid #e8e8e8;
+}
+.nav-panel.refined-panel .menu-levels :is(.sub-list, .group-list) :is(a, button) {
+  min-height: 58px;
+  font-size: clamp(18px, 1.55vw, 24px);
+  font-weight: 350;
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+.nav-panel.refined-panel .menu-levels :is(.sub-list, .group-list) a:first-of-type {
+  font-size: clamp(18px, 1.55vw, 24px);
+  font-weight: 450;
+}
+.nav-panel.refined-panel .menu-levels [aria-current="page"] {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  text-decoration-thickness: 1px;
+}
+.nav-panel.refined-panel .menu-levels i {
+  flex: 0 0 11px;
+  opacity: 1;
+  border-width: 0 1px 1px 0;
+}
+[dir="rtl"] .nav-panel.refined-panel .menu-levels :is(a, button, strong) {
+  letter-spacing: 0;
+  line-height: 1.55;
+}
+.nav-panel.refined-panel .menu-media {
+  display: none;
+}
+@media (max-width: 1000px) and (min-width: 761px) {
+  .nav-panel.refined-panel .menu-levels {
+    padding-inline: 32px;
+  }
+}
+@media (max-width: 760px) {
+  .nav-panel.refined-panel {
+    width: 100%;
+    box-shadow: none;
+  }
+  .refined-panel .panel-top {
+    min-height: 102px;
+    padding: 18px 20px 10px;
+  }
+  .nav-panel.refined-panel .panel-mark img {
+    width: 65px;
+    height: 65px;
+  }
+  .nav-panel.refined-panel .menu-levels {
+    padding: clamp(28px, 7vh, 70px) 28px 42px;
+    flex: none;
+  }
+  .nav-panel.refined-panel .menu-levels .main-list :is(a, button) {
+    font-size: 30px;
+  }
+  .nav-panel.refined-panel .menu-levels :is(a, button, strong) {
+    min-height: 60px;
+  }
+  .nav-panel.refined-panel .menu-media {
+    display: block;
+    position: relative;
+    inset: auto;
+    z-index: auto;
+    width: 100%;
+    height: auto;
+    min-height: 175px;
+    aspect-ratio: 16 / 9;
+    flex: 1 0 auto;
+    object-fit: cover;
+  }
+}
+
+/* The existing films contain no audio track: provide honest playback controls
+ * rather than a mute switch with no effect. Reduced motion retains a manual
+ * play option while avoiding autoplay. */
+.scene-media .film-toggle {
+  inset-inline-end: clamp(20px, 3vw, 44px);
+  bottom: clamp(20px, 4vh, 44px);
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 16%);
+  transition: background 0.25s;
+}
+.scene-media .film-toggle:hover {
+  background: rgb(0 0 0 / 40%);
+}
+.scene-media .film-toggle:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+.scene-media .film-toggle svg {
+  width: 42px;
+  height: 42px;
+}
+.scene-media .film-track {
+  stroke: rgb(255 255 255 / 54%);
+}
+.scene-media .film-progress {
+  stroke: #fff;
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-panel.refined-panel[open],
+  [dir="rtl"] .nav-panel.refined-panel[open],
+  .nav-panel.refined-panel::backdrop,
+  .nav-panel.refined-panel .menu-levels > .active-level,
+  [dir="rtl"] .nav-panel.refined-panel .menu-levels > .active-level {
+    animation: none;
+  }
+  .scene-media .film-toggle {
+    transition: none;
+  }
+}

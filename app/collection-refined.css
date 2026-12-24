@@ -1,0 +1,572 @@
+/* Range overview: deliberate, same-side editorial overlaps. */
+.refined-range-links {
+  max-width: 1220px;
+  margin: clamp(35px, 6vw, 88px) auto 0;
+}
+.refined-range-row {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: center;
+  position: relative;
+  min-width: 0;
+  margin-block: 0 clamp(80px, 11vw, 150px);
+  text-align: center;
+  isolation: isolate;
+}
+.refined-range-row:last-child {
+  margin-bottom: 30px;
+}
+.refined-range-image {
+  grid-area: 1 / 5 / 2 / 12;
+  overflow: hidden;
+  aspect-ratio: 0.96;
+  max-height: 700px;
+  background: #e9e9e7;
+}
+.refined-range-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 650ms cubic-bezier(.22,.7,.25,1);
+}
+.refined-range-row:hover .refined-range-image img {
+  transform: scale(1.025);
+}
+.refined-range-row[data-family="malt"] .refined-range-image img {
+  object-position: 50% 50%;
+}
+.refined-range-panel {
+  grid-area: 1 / 2 / 2 / 7;
+  z-index: 1;
+  background: rgba(255,255,255,.92);
+  min-height: 340px;
+  padding: clamp(35px, 5vw, 68px) clamp(27px, 3vw, 52px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.refined-range-panel .eyebrow {
+  margin: 0 auto 15px;
+  font-weight: 400;
+  font-size: 13px;
+  letter-spacing: .14em;
+}
+.refined-range-panel h2 {
+  font-size: clamp(27px, 3.1vw, 42px);
+  font-weight: 520;
+  line-height: 1.12;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  margin-bottom: clamp(18px, 2.4vw, 34px);
+}
+.refined-range-description {
+  max-width: 340px;
+  font-size: 16px;
+  line-height: 1.55;
+}
+.refined-range-panel .text-link {
+  margin-top: 30px;
+  width: fit-content;
+}
+.refined-range-row:is(:hover, :focus-visible) .text-link {
+  border-color: currentColor;
+}
+
+/* Complete product shelf: native horizontal snap-scrolling, including RTL. */
+.complete-collection {
+  max-width: 1450px;
+  margin: 0 auto;
+  padding: clamp(70px, 8vw, 120px) max(22px, 6.5vw) clamp(75px, 9vw, 130px);
+}
+.complete-collection > .eyebrow {
+  font-size: 13px;
+  font-weight: 450;
+}
+.complete-collection > h2 {
+  font-size: clamp(31px, 3.4vw, 46px);
+  margin: 20px auto 15px;
+}
+.collection-slider {
+  min-width: 0;
+  position: relative;
+}
+.collection-slider-controls {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin: 0 0 22px;
+}
+.shelf-control {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  transition: color .25s ease, background .25s ease;
+}
+.shelf-control:not(:disabled):hover {
+  color: #fff;
+  background: var(--ink);
+}
+.shelf-control:disabled {
+  opacity: .25;
+  cursor: default;
+}
+.shelf-control span {
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-top: 1px solid currentColor;
+  border-inline-end: 1px solid currentColor;
+  transform: rotate(45deg);
+  margin-inline-end: 4px;
+}
+.shelf-prev span {
+  transform: rotate(225deg);
+  margin-inline-end: 0;
+  margin-inline-start: 4px;
+}
+[dir="rtl"] .shelf-control span {
+  transform: rotate(-45deg);
+}
+[dir="rtl"] .shelf-prev span {
+  transform: rotate(135deg);
+}
+.collection-shelf {
+  display: flex;
+  gap: 28px;
+  align-items: stretch;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-inline: contain;
+  scrollbar-color: #494a49 #e5e5e3;
+  scrollbar-width: thin;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 6px;
+  padding: 6px 6px 34px;
+}
+.collection-shelf::-webkit-scrollbar {
+  height: 4px;
+}
+.collection-shelf::-webkit-scrollbar-track {
+  background: #e5e5e3;
+}
+.collection-shelf::-webkit-scrollbar-thumb {
+  background: #494a49;
+}
+.shelf-card {
+  flex: 0 0 27%;
+  min-width: 240px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  scroll-snap-align: start;
+  padding: 0 0 8px;
+}
+.shelf-picture {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: clamp(255px, 26vw, 390px);
+  background: color-mix(in srgb, var(--tone) 13%, #fff);
+  overflow: hidden;
+}
+.shelf-picture img {
+  width: 82%;
+  height: 85%;
+  min-height: 0;
+  max-height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(7px 10px 6px #00000014);
+  transition: transform .45s ease;
+}
+.shelf-card:is(:hover, :focus-visible) .shelf-picture img {
+  transform: translateY(-7px);
+}
+.shelf-card h3 {
+  font-size: 22px;
+  font-weight: 500;
+  margin-top: 24px;
+  letter-spacing: .035em;
+}
+.shelf-card p {
+  margin-top: 7px;
+  min-height: 3em;
+  font-size: 15px;
+}
+.shelf-card .text-link {
+  margin-top: auto;
+  padding-top: 12px;
+  font-size: 11px;
+}
+.complete-collection-link {
+  margin-top: 45px;
+}
+
+/* Closing each product family with its own authentic brand imagery. */
+.category-lifestyle {
+  position: relative;
+  min-height: clamp(490px, 76svh, 790px);
+  color: #fff;
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  isolation: isolate;
+  overflow: hidden;
+  margin-top: clamp(28px, 5vw, 75px);
+}
+.category-lifestyle > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -2;
+}
+.category-lifestyle::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, #0008, #0002 70%), #0003;
+}
+.category-lifestyle[data-family="sparkling"] > img {
+  object-position: 50% 52%;
+}
+.category-lifestyle-copy {
+  max-width: min(660px, 90%);
+  text-align: center;
+  padding: 40px;
+  text-shadow: 0 1px 5px #0008;
+}
+.category-lifestyle-copy h2 {
+  font-size: clamp(36px, 4vw, 54px);
+  line-height: 1.15;
+}
+
+/* Product pages: pack silhouette, material close-up and authentic scene. */
+.product-lifestyle {
+  max-width: 1360px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-rows: clamp(120px, 16vw, 205px) clamp(255px, 32vw, 440px)
+    clamp(105px, 13vw, 180px) clamp(230px, 30vw, 395px);
+  padding: 15px max(5vw, 24px) clamp(60px, 7vw, 105px);
+  position: relative;
+  isolation: isolate;
+}
+.lifestyle-picture {
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+  min-height: 0;
+  background: color-mix(in srgb, var(--tone) 28%, #fff);
+}
+.lifestyle-picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.lifestyle-pack {
+  grid-area: 2 / 1 / 4 / 7;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(ellipse at 38% 36%, #fff8, transparent 70%),
+    color-mix(in srgb, var(--tone) 47%, #fff);
+}
+.lifestyle-pack > img {
+  width: 75%;
+  height: 73%;
+  min-height: 0;
+  object-fit: contain;
+  filter: drop-shadow(12px 17px 9px #0002);
+}
+.lifestyle-caption {
+  position: absolute;
+  inset-block-end: 6%;
+  inset-inline: 5%;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 3px 14px;
+}
+.lifestyle-caption span {
+  font-weight: 550;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+.lifestyle-caption small {
+  font-size: 13px;
+}
+.lifestyle-scene {
+  grid-area: 1 / 7 / 3 / 13;
+}
+.lifestyle-label {
+  grid-area: 4 / 6 / 5 / 13;
+  z-index: 1;
+  background: var(--tone);
+}
+.lifestyle-label img {
+  object-fit: cover;
+  transform: scale(2.35);
+  transform-origin: 50% 77%;
+  object-position: center 58%;
+}
+.product-lifestyle[data-product="original"] .lifestyle-label img {
+  transform: none;
+}
+.product-lifestyle[data-product="limona"] .lifestyle-label img {
+  transform-origin: 2% 78%;
+}
+.product-lifestyle[data-product="colamo"] .lifestyle-label img {
+  transform-origin: 98% 78%;
+}
+.product-lifestyle[data-product="vitavan"] .lifestyle-label img {
+  transform: scale(2.7);
+  transform-origin: 74% 69%;
+}
+.product-lifestyle[data-product="limona"] .lifestyle-scene img {
+  object-position: 13% 48%;
+}
+.product-lifestyle[data-product="menta"] .lifestyle-scene img {
+  object-position: 50% 50%;
+}
+.product-lifestyle[data-product="colamo"] .lifestyle-scene img {
+  object-position: 89% 46%;
+}
+.product-lifestyle[data-product="vitavan"] .lifestyle-scene img {
+  object-position: 75% 48%;
+}
+.lifestyle-note {
+  grid-area: 4 / 1 / 5 / 6;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  align-items: center;
+  font-size: 18px;
+  font-weight: 450;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  text-align: center;
+  padding: 20px;
+}
+.lifestyle-note span:first-child {
+  font-size: 12px;
+  letter-spacing: .2em;
+}
+.lifestyle-note span:last-child {
+  border-block: 1px solid color-mix(in srgb, var(--tone) 75%, #444);
+  padding: 6px 11px;
+}
+
+/* Tighten hierarchy and add per-product theme, without changing data. */
+.product-hero:not(.range-item) {
+  grid-template-columns: 39% 61%;
+  padding-inline: max(5vw, 30px);
+}
+.product-hero:not(.range-item) .gallery {
+  height: min(72svh, 48vw);
+}
+.product-hero:not(.range-item) .gallery .pack {
+  width: 45%;
+  height: 100%;
+}
+.product-hero:not(.range-item) .collage {
+  width: 61%;
+}
+.range-item .product-lead h2 {
+  font-size: clamp(26px, 2.5vw, 36px);
+  letter-spacing: .055em;
+  font-weight: 550;
+  line-height: 1.2;
+}
+.range-item .product-lead .big-sub {
+  margin-block-start: 26px;
+}
+.product-hero + .serve {
+  overflow: hidden;
+}
+.facts {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--tone) 77%, #fff);
+}
+.facts::before {
+  position: absolute;
+  z-index: -1;
+  content: "";
+  inset: 0;
+  background-image:
+    repeating-linear-gradient(45deg, transparent 0 33px, #fff4 34px 35px, transparent 36px 68px),
+    repeating-linear-gradient(-45deg, transparent 0 33px, #fff4 34px 35px, transparent 36px 68px);
+  mask-image: radial-gradient(ellipse at center, transparent 0 35%, #000 100%);
+}
+.facts > h2 {
+  font-size: clamp(25px, 2.4vw, 34px);
+}
+.facts dd {
+  background: #ffffff30;
+  border: 1px solid #fff9;
+}
+
+[dir="rtl"] :is(
+  .refined-range-panel h2,
+  .refined-range-panel .eyebrow,
+  .shelf-card h3,
+  .lifestyle-caption span,
+  .lifestyle-note,
+  .range-item .product-lead h2
+) {
+  letter-spacing: 0;
+  line-height: 1.52;
+}
+
+@media (min-width: 761px) and (max-width: 1000px) {
+  .collection-shelf {
+    gap: 22px;
+  }
+  .shelf-card {
+    flex-basis: 39%;
+    min-width: 210px;
+  }
+  .refined-range-row {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+  }
+  .refined-range-image {
+    grid-area: 1 / 5 / 2 / 11;
+  }
+  .refined-range-panel {
+    grid-area: 1 / 1 / 2 / 7;
+    min-height: 310px;
+  }
+}
+@media (max-width: 760px) {
+  .refined-range-links {
+    margin-top: 40px;
+  }
+  .refined-range-row {
+    display: flex;
+    flex-direction: column;
+    margin: 0 auto 66px;
+  }
+  .refined-range-image {
+    width: 100%;
+    aspect-ratio: 0.98;
+    max-height: 520px;
+  }
+  .refined-range-panel {
+    min-height: 0;
+    width: 88%;
+    margin-top: -56px;
+    padding: 30px 18px 34px;
+  }
+  .refined-range-panel .eyebrow {
+    margin-bottom: 10px;
+    font-size: 12px;
+  }
+  .refined-range-panel .text-link {
+    margin-top: 20px;
+  }
+  .complete-collection {
+    padding-inline: 22px;
+  }
+  .complete-collection > h2 {
+    margin-bottom: 20px;
+  }
+  .collection-slider-controls {
+    margin-bottom: 12px;
+  }
+  .collection-shelf {
+    gap: 18px;
+    padding-bottom: 22px;
+  }
+  .shelf-card {
+    flex-basis: 82%;
+    min-width: 200px;
+  }
+  .shelf-picture {
+    height: clamp(265px, 79vw, 380px);
+  }
+  .shelf-card h3 {
+    margin-top: 17px;
+  }
+  .shelf-card p {
+    min-height: 2.7em;
+  }
+  .category-lifestyle {
+    min-height: 440px;
+    margin-top: 4px;
+  }
+  .category-lifestyle::before {
+    background: linear-gradient(#0003, #0008);
+  }
+  .category-lifestyle-copy {
+    padding: 26px 8px;
+  }
+  .product-lifestyle {
+    padding: 10px 0 48px;
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    grid-template-rows: 24vw 53vw 20vw 26vw 35vw;
+  }
+  .lifestyle-scene {
+    grid-area: 1 / 3 / 3 / 11;
+  }
+  .lifestyle-pack {
+    grid-area: 2 / 1 / 4 / 8;
+    margin-top: 34vw;
+    min-height: 56vw;
+  }
+  .lifestyle-caption {
+    inset-block-end: 4%;
+    inset-inline: 6%;
+  }
+  .lifestyle-caption span {
+    font-size: 13px;
+  }
+  .lifestyle-caption small {
+    font-size: 11px;
+  }
+  .lifestyle-label {
+    grid-area: 4 / 4 / 6 / 11;
+    margin-top: 20vw;
+  }
+  .lifestyle-note {
+    grid-area: 5 / 1 / 6 / 4;
+    font-size: 10px;
+    padding: 18px 4px 0;
+    gap: 8px;
+    letter-spacing: .06em;
+  }
+  .lifestyle-note span:first-child {
+    font-size: 9px;
+  }
+  .lifestyle-note span:last-child {
+    padding-inline: 5px;
+  }
+  .product-hero:not(.range-item) {
+    padding-inline: 8%;
+    gap: clamp(48px, 8svh, 78px);
+  }
+  .product-hero:not(.range-item) .gallery {
+    height: min(46svh, 88vw);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .refined-range-image img,
+  .shelf-picture img {
+    transition: none;
+  }
+  .collection-shelf {
+    scroll-behavior: auto;
+  }
+}

@@ -2,11 +2,10 @@ import {
   BrandPage,
   Contact,
   Range,
-  RangeLinks,
   Special,
-  PairPhotos,
   Banner,
 } from "../../Editorial";
+import { CompleteCollection, RefinedRangeLinks, ProductLifestyle } from "../../Collection";
 import { copy, pages, taste, familyImage } from "../../editorial";
 import { more, homeFilms, information, origin, notices } from "../../data";
 import { notFound } from "next/navigation";
@@ -156,7 +155,7 @@ function Home({ l }) {
               poster={m("film-" + s.art + ".webp")}
               eager={i === 0}
             />
-            <nav className="scene-nav" aria-label={labels[l].menu}>
+            <nav className="scene-nav" aria-label={pick(l, "Home sections", "أقسام الرئيسية")}>
               {homeFilms.map((f, n) => (
                 <a
                   href={"#scene-" + n}
@@ -202,23 +201,19 @@ function Products({ l, group }) {
             </a>
           ))}
         </nav>
-        <RangeLinks l={l} />
+        <RefinedRangeLinks l={l} />
       </section>
-      <section className="section center related">
-        <h2>{labels[l].other}</h2>
-        <FeatureCards l={l} />
+      <section className="section center narrow range-summary">
+        <p>{copy.story[l]}</p>
       </section>
+      <CompleteCollection l={l} />
     </>
   );
 }
 function Product({ l, p }) {
-  const related = [
-    ...products.filter((x) => x.slug !== p.slug && x.group === p.group),
-    ...products.filter((x) => x.group !== p.group),
-  ].slice(0, 3);
   return (
     <>
-      <section className="product-hero" style={{ "--tone": p.color }}>
+      <section className="product-hero detail-hero" style={{ "--tone": p.color }}>
         <div className="product-lead">
           <h1>{p.n[l]}</h1>
           <a className="eyebrow" href={url(l, "drinks/" + p.group)}>
@@ -247,12 +242,7 @@ function Product({ l, p }) {
           {taste[p.asset][l]}
         </span>
       </section>
-      <PairPhotos
-        a={familyImage(p.group)}
-        b={
-          p.group === "malt" ? "film-collection-mobile.webp" : "film-trade.webp"
-        }
-      />
+      <ProductLifestyle l={l} p={p} />
       <section className="center narrow section">
         <div className="pair-copy">
           <p className="eyebrow">
@@ -282,49 +272,23 @@ function Product({ l, p }) {
             )}
           </p>
         )}
-        <dl>
-          <div>
-            <dt>{pick(l, "Format shown", "العبوة المعروضة")}</dt>
-            <dd>{p.pack[l]}</dd>
-          </div>
-          <div>
-            <dt>
-              {pick(l, "Nutrition and ingredients", "القيم الغذائية والمكونات")}
-            </dt>
-            <dd>
-              {pick(
-                l,
-                "Refer to the current product packaging.",
-                "يرجى الرجوع إلى ملصق العبوة الحالية.",
-              )}
-            </dd>
-          </div>
-        </dl>
+        <table className="product-facts-table" aria-label={pick(l, "Pack and nutrition", "العبوة والقيم الغذائية")}>
+          <tbody>
+            <tr>
+              <th scope="row">{pick(l, "Format shown", "العبوة المعروضة")}</th>
+              <td>{p.pack[l]}</td>
+            </tr>
+            <tr>
+              <th scope="row">{pick(l, "Nutrition and ingredients", "القيم الغذائية والمكونات")}</th>
+              <td>{pick(l, "Refer to the current product packaging.", "يرجى الرجوع إلى ملصق العبوة الحالية.")}</td>
+            </tr>
+          </tbody>
+        </table>
         <a className="button outlined" href={url(l, "trade")}>
           {labels[l].trade}
         </a>
       </section>
-      <section className="section center related">
-        <p className="eyebrow">{labels[l].drinks}</p>
-        <h2>{pick(l, "Explore more of Mivan", "اكتشف المزيد من ميوان")}</h2>
-        <div className="products">
-          {related.map((x) => (
-            <a className="product-card" href={productURL(l, x)} key={x.slug}>
-              <div className="product-photo" style={{ "--tone": x.color }}>
-                <img
-                  src={m("cut-" + x.asset + ".webp")}
-                  width="260"
-                  height="310"
-                  alt={x.n[l]}
-                  loading="lazy"
-                />
-              </div>
-              <h3>{x.n[l]}</h3>
-              <p>{x.sub[l]}</p>
-            </a>
-          ))}
-        </div>
-      </section>
+      <CompleteCollection l={l} exclude={p.slug} />
     </>
   );
 }
@@ -471,18 +435,24 @@ function Utility({ l, route }) {
     <section className={"section utility " + route}>
       <h1 className="eyebrow">{titleFor(l, route)}</h1>
       {route === "sitemap" ? (
-        <ul>
-          <li>
-            <a href={url(l)}>{copy.home[l]}</a>
-          </li>
-          {routes
-            .filter((x) => x && x !== "sitemap")
-            .map((r) => (
-              <li key={r}>
+        <nav className="sitemap-tree" aria-label={titleFor(l, route)}>
+          <ul>
+            <li><a href={url(l)}>{copy.home[l]}</a></li>
+            {routes.filter((r) => r && r !== "sitemap" && !r.includes("/")).map((r) => {
+              const children = routes.filter((child) => child.startsWith(r + "/") && child.slice(r.length + 1).split("/").length === 1);
+              return <li key={r}>
                 <a href={url(l, r)}>{titleFor(l, r)}</a>
-              </li>
-            ))}
-        </ul>
+                {children.length > 0 && <ul>{children.map((child) => {
+                  const nested = routes.filter((k) => k.startsWith(child + "/") && k.slice(child.length + 1).split("/").length === 1);
+                  return <li key={child}>
+                    <a href={url(l, child)}>{titleFor(l, child)}</a>
+                    {nested.length > 0 && <ul>{nested.map((k) => <li key={k}><a href={url(l, k)}>{titleFor(l, k)}</a></li>)}</ul>}
+                  </li>;
+                })}</ul>}
+              </li>;
+            })}
+          </ul>
+        </nav>
       ) : (
         <>
           <p>{pick(l, ...notices[route])}</p>
@@ -497,7 +467,7 @@ function Utility({ l, route }) {
 }
 function Footer({ l, path }) {
   return (
-    <footer>
+    <footer className="public-footer">
       <img src={m("mivan-crest.webp")} alt={brand[l]} width="78" height="78" />
       <a
         href="#top"
@@ -570,7 +540,7 @@ export default async function Page({ params }) {
           ].includes(path)
         }
       />
-      <main>
+      <main data-route={path || "home"}>
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
