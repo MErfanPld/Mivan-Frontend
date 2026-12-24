@@ -1,0 +1,282 @@
+/**
+ * Public server-side projection. Reads no session/admin endpoints; each record
+ * must be an explicitly published bilingual snapshot from the Django API.
+ * The bundled editorial content is the approved fallback, never CMS drafts.
+ */
+import { cache } from "react";
+import { brand, labels, families, products, homeFilms, routes, media, origin, url, information, notices } from "./data.js";
+import { articles } from "./articles.js";
+import { copy, taste, familyImage } from "./editorial.js";
+
+const langs = ["en", "ar"];
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const API_MEDIA = /^\/api\/v1\/media\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/$/i;
+const SLUG = /^[a-z0-9]+(?:[-_][a-z0-9]+)*$/;
+const PATH = /^[a-z0-9]+(?:[-_][a-z0-9]+)*(?:\/[a-z0-9]+(?:[-_][a-z0-9]+)*)*$/;
+const allowedModules = new Set(["Pages","Sections","Menus","Settings","Videos","Banners","Sliders","Products","Categories","Flavors","Packaging","Specifications","Factory","Production","Certificates","Articles","Media","Catalogs","SEO"]);
+const str = (v) => typeof v === "string" && v.trim() && v.length <= 20000 ? v.trim() : null;
+const object = (v) => v && typeof v === "object" && !Array.isArray(v);
+const list = (v) => Array.isArray(v) ? v : [];
+const slug = (v) => typeof v === "string" && v.length <= 128 && SLUG.test(v) ? v : null;
+export const publicPath = (v) => typeof v === "string" && v.length <= 255 && (v === "" || PATH.test(v)) && !["api","admin","dashboard","media","static","en","ar"].includes(v.split("/")[0]) ? v : null;
+const pair = (v, fallback = null) => object(v) && langs.every(l => str(v[l])) ? { en: str(v.en), ar: str(v.ar) } : fallback;
+const rowName = (r) => pair({ en: r?.en, ar: r?.ar });
+const position = (r) => Number.isInteger(r?.fields?.position) ? r.fields.position : 0;
+const sorted = (rows) => [...rows].sort((a,b) => position(a)-position(b) || a.id.localeCompare(b.id));
+const validRecord = (x) => object(x) && UUID.test(x.id || "") && allowedModules.has(x.module) && x.status === "published" && rowName(x) && object(x.fields);
+const obsoleteNotices={
+  privacy:[
+    {en:"This preview stores form drafts in this browser only. Clear site data to erase them.",ar:"تُحفظ مسودات النماذج في هذا المتصفح فقط. امسح بيانات الموقع لحذفها.",replacement:{en:notices.privacy[0],ar:notices.privacy[1]}},
+    {en:"The form saves your name, email address, topic and message on this device. Anyone using the same browser profile can see the draft. Use sample information only.",ar:"يحفظ النموذج الاسم والبريد الإلكتروني والموضوع والرسالة على هذا الجهاز. يستطيع كل من يستخدم ملف المتصفح نفسه الاطلاع على المسودة. استخدم بيانات تجريبية فقط.",replacement:copy.privacyNote},
+  ],
+  terms:[{en:"This preview is for product discovery. Confirm specifications and availability with Golden Wave before making trade decisions.",ar:"هذه المعاينة للتعرّف على المنتجات. تحقّق من المواصفات والتوفر مع الموج الذهبي قبل اتخاذ قرارات تجارية.",replacement:{en:notices.terms[0],ar:notices.terms[1]}}],
+  cookies:[
+    {en:"The preview uses browser storage for local drafts and dashboard preferences. No advertising cookies are configured.",ar:"تستخدم المعاينة تخزين المتصفح للمسودات وتفضيلات لوحة التحكم. لم تُضبط ملفات تعريف ارتباط إعلانية.",replacement:{en:notices.cookies[0],ar:notices.cookies[1]}},
+    {en:"Clearing site data in your browser removes locally saved drafts and changes made in the preview dashboard. This action cannot be undone.",ar:"يؤدي مسح بيانات الموقع في المتصفح إلى حذف المسودات المحفوظة محلياً والتغييرات التي أجريتها في لوحة المعاينة. لا يمكن التراجع عن هذا الإجراء.",replacement:copy.cookiesNote},
+  ],
+};
+const currentNotice=(path,l,value)=>obsoleteNotices[path]?.find(x=>x[l]===value)?.replacement[l] || value;
+const currentBody=(path,value)=>{const p=pair(value);return p ? {en:currentNotice(path,"en",p.en),ar:currentNotice(path,"ar",p.ar)} : null;};
+const getBase = () => {
+  const raw = process.env.MIVAN_API_URL;
+  if (!raw) return null;
+  try {
+    const u = new URL(raw);
+    if (!["http:", "https:"].includes(u.protocol) || u.username || u.password || u.search || u.hash) return null;
+    const suffix = u.pathname.replace(/\/$/, "");
+    return u.origin + (suffix.endsWith("/api/v1") ? suffix : suffix + "/api/v1");
+  } catch { return null; }
+};
+const timeout = 3500;
+async function request(base, path, signal) {
+  const response = await fetch(base + path, { cache: "no-store", headers: { Accept: "application/json" }, signal });
+  if (!response.ok) throw new Error("Public feed unavailable");
+  return { data: await response.json(), etag: response.headers.get("etag") || "" };
+}
+async function loadFeed() {
+  const base = getBase();
+  if (!base) return { records: [], manifest: null, connected: false };
+  try {
+    const signal = AbortSignal.timeout(timeout);
+    const [first, manifest] = await Promise.all([
+      request(base, "/content/?page=1&page_size=100&ordering=en", signal),
+      request(base, "/seo/manifest/", signal).catch(() => null),
+    ]);
+    const result = first.data;
+    if (!object(result) || !Number.isInteger(result.count) || result.count < 0 || result.count > 1000 || !Array.isArray(result.results)) throw new Error("Unexpected content feed");
+    const rows = [...result.results];
+    const generation = /^"(\d+)-/.exec(first.etag)?.[1];
+    // Fail closed on incomplete or mixed-generation pagination.
+    for (let n = 2; n <= Math.ceil(result.count / 100); n++) {
+      const next = await request(base, `/content/?page=${n}&page_size=100&ordering=en`, signal);
+      if (next.data.count !== result.count || !Array.isArray(next.data.results) || (generation && /^"(\d+)-/.exec(next.etag)?.[1] !== generation)) throw new Error("Content changed during pagination");
+      rows.push(...next.data.results);
+    }
+    if (rows.length !== result.count || new Set(rows.map(r => r?.id)).size !== rows.length) throw new Error("Incomplete content feed");
+    return { connected: true, records: rows.filter(validRecord), manifest: manifest && object(manifest.data) && (!generation || String(manifest.data.generation) === generation) ? manifest.data : null };
+  } catch {
+    // All-or-nothing fallback. Never serve a partial/unverified snapshot.
+    return { connected: false, records: [], manifest: null };
+  }
+}
+
+/** Build only immutable, serializable render data; no global mutations. */
+export function projectPublicSite(records = [], manifest = null, connected = false) {
+  records = records.filter(validRecord);
+  const byModule = (m) => records.filter(r => r.module === m);
+  const liveMedia = byModule("Media");
+  const mediaFor = (value, kind = "image/") => {
+    if (typeof value !== "string") return null;
+    const match = liveMedia.find(r => (r.id === value || r.asset === value) && API_MEDIA.test(r.asset || "") && typeof r.fields.mime === "string" && r.fields.mime.startsWith(kind));
+    return match?.asset || null;
+  };
+  const mediaOf = (r, kind) => r && (mediaFor(r.asset, kind) || mediaFor(r.fields.media, kind) || list(r.fields.media).map(v => mediaFor(v,kind)).find(Boolean));
+  const pageRecords = byModule("Pages").filter(r => publicPath(r.fields.path) !== null);
+  const pages = Object.fromEntries(pageRecords.map(r => [r.fields.path, r]));
+  const pageById = Object.fromEntries(pageRecords.map(r => [r.id, r.fields.path]));
+  const routeSet = new Set([...routes,...Object.keys(pages)]);
+  const livePaths=new Set(Object.keys(pages));
+  const settings = byModule("Settings")[0];
+  const brandName = pair(settings?.fields.brand, rowName(settings) || brand);
+  const localLabels = Object.fromEntries(langs.map(l => [l, Object.fromEntries(Object.entries(labels[l]).map(([key,v]) => [key, str(settings?.fields?.labels?.[l]?.[key]) || v]))]));
+  const categoryRows = byModule("Categories").filter(r => slug(r.fields.slug));
+  const liveFamilies = Object.fromEntries(Object.entries(families).map(([k,v]) => [k, {...v}]));
+  const categoryDescriptions = Object.fromEntries(Object.keys(families).map(k => [k, copy[k]]));
+  const categoryImages = Object.fromEntries(Object.keys(families).map(k => [k, media(familyImage(k))]));
+  for (const row of categoryRows) {
+    const key = row.fields.slug;
+    liveFamilies[key] = rowName(row);
+    categoryDescriptions[key] = pair(row.fields.description, categoryDescriptions[key] || null);
+    categoryImages[key] = mediaFor(row.fields.image) || mediaOf(row, "image/") || categoryImages[key] || null;
+    routeSet.add("drinks/" + key); livePaths.add("drinks/"+key);
+  }
+  const categoriesById = Object.fromEntries(categoryRows.map(r => [r.id,r.fields.slug]));
+  const productRows = byModule("Products").filter(r => slug(r.fields.slug) && categoriesById[r.fields.group]);
+  const normalizedProducts = products.map(p => ({...p, image: media("cut-" + p.asset + ".webp"), taste: taste[p.asset], details: [], specifications: []}));
+  const productById = {};
+  for (const record of productRows) {
+    const f = record.fields, group = categoriesById[f.group];
+    const i = normalizedProducts.findIndex(p => p.slug === f.slug && p.group === group);
+    const fallback = i >= 0 ? normalizedProducts[i] : null;
+    const n = pair(f.n, rowName(record)), sub = pair(f.sub, fallback?.sub), desc = pair(f.desc, fallback?.desc), pack = pair(f.pack, fallback?.pack);
+    if (!n || !sub || !desc || !pack) continue;
+    const flavour = byModule("Flavors").find(r => r.fields.product === record.id);
+    const details = list(f.media).map(v => mediaFor(v,"image/")).filter(Boolean);
+    const specs = byModule("Specifications").filter(r => r.fields.product === record.id && r.fields.verified === true);
+    const packs = byModule("Packaging").filter(r => r.fields.product === record.id);
+    const p = {
+      slug:f.slug, group, asset:fallback?.asset || null, n,sub,desc,pack,
+      color: /^#[0-9a-f]{6}$/i.test(f.color || "") ? f.color : fallback?.color || "#e8e4de",
+      image: mediaOf(record,"image/") || fallback?.image || null,
+      details, taste: pair(flavour?.fields.name,rowName(flavour) || fallback?.taste || sub),
+      specifications: specs.map(s => s.fields),
+      packages: packs.map(r => ({name: pair(r.fields.name,rowName(r)), size:r.fields.verified === true && typeof r.fields.size === "number" && Number.isFinite(r.fields.size) && r.fields.size > 0 ? r.fields.size : null, unit: str(r.fields.unit)})),
+      i:fallback?.i ?? (Number.isInteger(f.position) ? f.position : normalizedProducts.length),
+    };
+    if (i >= 0) normalizedProducts[i] = p; else normalizedProducts.push(p);
+    productById[record.id] = "drinks/" + group + "/" + p.slug;
+    routeSet.add(productById[record.id]); livePaths.add(productById[record.id]);
+  }
+  const normalizedArticles = articles.map(a => ({...a, image: media(a.image)}));
+  for (const record of byModule("Articles").filter(r => slug(r.fields.slug))) {
+    const f = record.fields;
+    const idx = normalizedArticles.findIndex(a => a.slug === f.slug);
+    const fallback = idx >= 0 ? normalizedArticles[idx] : null;
+    const localized = {};
+    for (const l of langs) {
+      const a = f[l];
+      if (!object(a) || !str(a.topic) || !str(a.title) || !str(a.intro) || !Array.isArray(a.sections) || !a.sections.every(s => Array.isArray(s) && s.length === 2 && s.every(str))) continue;
+      localized[l] = {topic:str(a.topic), title:str(a.title), intro:str(a.intro), sections:a.sections.map(s=>s.map(str))};
+    }
+    if (!localized.en || !localized.ar) continue;
+    const a = {slug:f.slug, ...localized,
+      image:mediaFor(f.image) || mediaOf(record,"image/") || fallback?.image || null,
+      link:publicPath(f.link) ?? fallback?.link ?? "articles",
+      publicationDate:str(f.publicationDate || f.publishedAt),
+    };
+    if (idx >= 0) normalizedArticles[idx] = a; else normalizedArticles.push(a);
+    routeSet.add("articles/" + a.slug); livePaths.add("articles/"+a.slug);
+  }
+  const href = (value) => {
+    const path = publicPath(value);
+    return path !== null && routeSet.has(path) ? path : null;
+  };
+  for (const a of normalizedArticles) if (href(a.link) === null) a.link = "articles";
+  const sections = Object.fromEntries(Object.entries(pages).map(([path,page]) => {
+    const published = sorted(byModule("Sections").filter(r => r.fields.path === path && (!r.fields.page || r.fields.page === page.id)));
+    const byId = new Map(published.map(r=>[r.id,r]));
+    // An explicit ordered page list controls membership as well as order; a
+    // detached Section remains published in the API but is not rendered here.
+    const rows = Array.isArray(page.fields.sections) ? page.fields.sections.map(id=>byId.get(id)).filter(Boolean) : published;
+    return [path, rows.map(r => ({
+      id:r.id, position:position(r), heading:pair(r.fields.heading,rowName(r)), body:currentBody(path,r.fields.body),
+      image:mediaOf(r,"image/"), cta:pair(r.fields.cta), link:href(r.fields.ctaPath ?? r.fields.link),
+    }))];
+  }));
+  const banner = (row) => ({
+    id:row.id, position:position(row), heading:pair(row.fields.heading,rowName(row)),
+    body:pair(row.fields.body,pair(row.fields.copy)), image:mediaOf(row,"image/"), cta:pair(row.fields.cta), link:href(row.fields.link),
+  });
+  const banners = Object.fromEntries(Array.from(routeSet).map(path => [path,sorted(byModule("Banners").filter(r => r.fields.path === path)).map(banner)]));
+  const sliders = Object.fromEntries(Array.from(routeSet).map(path => [path,sorted(byModule("Sliders").filter(r => r.fields.path === path)).map(banner)]));
+  const films = homeFilms.map((s,i) => ({...s, position:i+1, src:media("film-"+s.art+".mp4"), mobile:media("film-"+s.art+"-mobile.mp4"), poster:media("film-"+s.art+".webp"), mobilePoster:media("film-"+s.art+"-mobile.webp")}));
+  for (const record of sorted(byModule("Videos"))) {
+    const f = record.fields;
+    if (f.page && pageById[f.page] !== "") continue;
+    const dest = href(f.destination ?? f.id ?? f.link);
+    const src = mediaFor(f.desktop,"video/mp4") || mediaOf(record,"video/mp4");
+    if (dest === null || !src) continue;
+    let idx = films.findIndex(s=>s.id===dest || s.art===f.art);
+    if (idx < 0 && Number.isInteger(f.position) && f.position >= 1 && f.position <= films.length) idx = f.position-1;
+    const fallback = idx >= 0 ? films[idx] : null;
+    const heading=pair(f.heading,rowName(record)), cta=pair(f.cta);
+    const film={id:dest, art:fallback?.art || "story", position:position(record), src,
+      mobile:mediaFor(f.mobile,"video/mp4") || src, poster:mediaFor(f.poster) || fallback?.poster || null,
+      mobilePoster:mediaFor(f.mobilePoster) || mediaFor(f.poster) || fallback?.mobilePoster || null};
+    for (const l of langs) film[l] = Array.isArray(f[l]) && f[l].length === 3 && f[l].every(str) ? f[l].map(str) : [fallback?.[l]?.[0] || brandName[l], heading[l], cta?.[l] || fallback?.[l]?.[2] || localLabels[l].explore];
+    if (idx >= 0) films[idx]=film; else films.push(film);
+  }
+  films.sort((a,b)=>a.position-b.position);
+  sections[""]?.forEach((s,i) => {
+    const idx = films.findIndex(f=>f.position===s.position);
+    if(idx<0) return;
+    const film=films[idx];
+    for(const l of langs) film[l]=[s.body?.[l] || film[l][0], s.heading?.[l] || film[l][1], s.cta?.[l] || film[l][2]];
+    if(s.link!==null) film.id=s.link;
+    if(s.image) film.poster=s.image;
+  });
+  if (pages[""] && !sections[""]?.length && !byModule("Videos").length) {
+    const title = pair(pages[""].fields.heading,rowName(pages[""]));
+    for (const l of langs) films[0][l] = [films[0][l][0],title[l],films[0][l][2]];
+  }
+  function titleFor(path) {
+    if (pages[path]) return pair(pages[path].fields.heading,rowName(pages[path]));
+    const p = normalizedProducts.find(p=>"drinks/"+p.group+"/"+p.slug===path);
+    if (p) return p.n;
+    const a = normalizedArticles.find(a=>"articles/"+a.slug===path);
+    if (a) return {en:a.en.title,ar:a.ar.title};
+    const family = liveFamilies[path.replace(/^drinks\//,"")];
+    if (path.startsWith("drinks/") && family) return family;
+    return Object.fromEntries(langs.map(l=>[l,localLabels[l][path] || information(l,path)?.[1] || path || brandName[l]]));
+  }
+  const menus = {};
+  for (const location of ["header","footer"]) {
+    const rows = sorted(byModule("Menus").filter(r => r.fields.location === location));
+    if (!rows.length) { menus[location]=null; continue; }
+    const seen=new Set(), links=[];
+    for (const row of rows) for (const item of list(row.fields.links)) {
+      const path=typeof item==="string" ? href(item) : object(item) ? href(item.path ?? pageById[item.page] ?? productById[item.product]) : null;
+      if(path===null || seen.has(path)) continue;
+      seen.add(path); links.push({path,title:pair(item?.label,titleFor(path))});
+    }
+    menus[location]=links;
+  }
+  const documents = Object.fromEntries(["Certificates","Catalogs"].map(module => [module,byModule(module).filter(r=>r.fields.approved===true && langs.includes(r.fields.language)).map(r=>({id:r.id,title:rowName(r),language:r.fields.language,file:mediaFor(r.fields.pdf,"application/pdf") || mediaFor(r.asset,"application/pdf"),issuer:str(r.fields.issuer),validUntil:str(r.fields.validUntil)})).filter(r=>r.file)]));
+  const production = sorted([...byModule("Factory"),...byModule("Production")]).filter(r=>r.fields.path==="production").flatMap(r=>list(r.fields.stages).filter(object).map((s,i)=>({id:r.id+"-"+i,heading:pair(s.heading,pair(s.title)),body:pair(s.body),image:mediaFor(s.media)}))).filter(s=>s.body);
+  const contacts = ["links","contacts","social"].flatMap(k=>list(settings?.fields[k])).filter(x=>object(x) && x.approved===true && str(x.url) && /^(https:\/\/[^\s]+|mailto:[^\s]+|tel:\+?[0-9]{6,20})$/i.test(x.url)).map(x=>({url:x.url,label:pair(x.label) || {en:str(x.type)||"Contact",ar:str(x.type)||"تواصل"}}));
+  const seoRows = Object.fromEntries(byModule("SEO").filter(r=>publicPath(r.fields.path)!==null).map(r=>[r.fields.path,r]));
+  const manifestPages = Object.fromEntries(list(manifest?.pages).filter(r=>object(r) && publicPath(r.path)!==null && pages[r.path]).map(r=>[r.path,r]));
+  return {connected, brand:brandName, labels:localLabels, families:liveFamilies, categoryDescriptions, categoryImages, products:normalizedProducts, articles:normalizedArticles, films,
+    pageRecords:pages, sections,banners,sliders, menus,documents,production,contacts, seoRows,manifestPages,
+    logo:mediaFor(settings?.fields.logo), routes:[...routeSet], livePaths:[...livePaths], titleFor, mediaFor};
+}
+
+export const getPublicSite = cache(async () => {
+  const result=await loadFeed();
+  return projectPublicSite(result.records,result.manifest,result.connected);
+});
+
+export function pageContent(site,path,l) {
+  const page=site.pageRecords[path], section=site.sections[path]?.[0], banner=site.banners[path]?.[0];
+  return { title:banner?.heading?.[l] || pair(page?.fields.heading,rowName(page))?.[l] || null,
+    body:section?.body?.[l] || banner?.body?.[l] || null,
+    image:banner?.image || site.mediaFor(page?.asset) || section?.image || null,
+    cta:banner?.cta?.[l] || section?.cta?.[l] || null, link:banner?.link ?? section?.link ?? null,
+  };
+}
+
+export function pageSeo(site,path,l) {
+  const manifest=site.manifestPages[path], row=site.seoRows[path], page=site.pageRecords[path], f=row?.fields||{};
+  let canonical=publicPath(f.canonicalPath ?? f.canonical) ?? path;
+  // Accept manifest path, not its hostname (the frontend's configured public origin is authoritative).
+  try {
+    const raw=new URL(manifest?.languages?.[l]?.canonical);
+    const prefix="/"+l+"/";
+    if(raw.pathname.startsWith(prefix)) canonical=publicPath(raw.pathname.slice(prefix.length).replace(/\/$/,"")) ?? canonical;
+  } catch {}
+  if (!site.routes.includes(canonical)) canonical=path;
+  const title=str(manifest?.languages?.[l]?.title) || pair(f.title,rowName(row))?.[l] || pair(page?.fields.heading,rowName(page))?.[l] || null;
+  const description=currentNotice(path,l,str(manifest?.languages?.[l]?.description) || pair(f.description)?.[l] || null);
+  let image=site.mediaFor(f.socialImage) || site.mediaFor(row?.asset);
+  if (!image) {
+    try {image=site.mediaFor(new URL(manifest?.languages?.[l]?.socialImage).pathname);} catch {}
+  }
+  const preview=process.env.MIVAN_QA_PREVIEW === "1" || process.env.VERCEL_ENV === "preview";
+  const indexable=!preview && (routes.includes(path) || !!page) && path!=="trade/thank-you" && page?.fields.indexable!==false && f.indexable!==false && f.robots?.index!==false && manifest?.indexable!==false && canonical===path;
+  const follow=!preview && f.robots?.follow!==false && manifest?.robots?.follow!==false;
+  const modified=manifest?.lastModified || row?.updatedAt || page?.updatedAt;
+  return {title,description,image,canonical,indexable,follow,lastModified:typeof modified==="string" && !Number.isNaN(Date.parse(modified)) ? modified : null,
+    explicit:!!page || !!row,
+    alternates:{en:origin+url("en",canonical),ar:origin+url("ar",canonical),"x-default":origin+url("en",canonical)},
+  };
+}

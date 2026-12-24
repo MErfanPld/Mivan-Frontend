@@ -1,28 +1,23 @@
 # Golden Wave / MIVAN
 
-The supplied source ZIP was restored into the empty MErfanPld/Mivan-Frontend clone. It identified source revision d7398945e33e116a7f9e6cb3dbea3fb5c55db8da. The ZIP did not include Git history.
+Bilingual Next.js frontend and editorial Studio. The Django API lives in [MErfanPld/Mivan-API](https://github.com/MErfanPld/Mivan-API). This branch is an isolated integration preview, not production.
 
 ## Local development
 
-Use Node.js 24 LTS or later and run these commands from the repository root.
+Use Node.js 24 LTS or later. Start the isolated Django QA API according to its `docs/QA-RENDER.md` before running:
 
 ```sh
 npm ci
-npm run dev
+MIVAN_API_URL=http://127.0.0.1:8032 MIVAN_QA_PREVIEW=1 npm run dev -- --hostname 127.0.0.1 --port 3032
 ```
 
-Open [English](http://localhost:3000/en/), [Arabic](http://localhost:3000/ar/) or [Studio](http://localhost:3000/dashboard/). Choose a role in Studio. Use sample data only. Clear browser storage to reset. Do not enter real inquiries. The local adapter stores data on this device. Uploads are limited to 1.5 MB per file and the browser storage quota applies.
+Open [English](http://127.0.0.1:3032/en/), [Arabic](http://127.0.0.1:3032/ar/) and [Studio](http://127.0.0.1:3032/dashboard/). Studio uses authenticated Django session/CSRF cookies and server-side authorization; there is no mock user or browser storage CMS. Use synthetic QA data only in the preview. The hosted free QA backend disables uploads and genuine inquiries/emails by design; the full backend supports validated uploads and contact workflows under approved production configuration.
 
-Run `npm test` and `npm run build`. Run `npm start` for the production preview. Set NEXT_PUBLIC_SITE_URL to the approved HTTPS origin without a trailing slash before building canonical URLs, hreflang, social metadata, robots and sitemap. It defaults to http://localhost:3000.
+Run `npm test` and `node --test public-content.test.mjs` then `npm run build`. Vercel Preview deployments must set server-only `MIVAN_API_URL` to the actual HTTPS Render QA origin and `MIVAN_QA_PREVIEW=1`. Vercel's `VERCEL_ENV=preview` also disables indexing. Set `NEXT_PUBLIC_SITE_URL` to the approved HTTPS canonical origin; do not put credentials in any NEXT_PUBLIC value. The backend must trust the exact frontend preview HTTPS origin for CSRF. Do not configure production to use the QA backend.
 
-## Routes and hosting
+## Integration behavior
 
-The previous package targeted a static subdirectory. This revision uses Next.js serving pre-rendered pages at /en/ and /ar/ with /dashboard/ as a separate root layout. The root redirects temporarily to /en/. Legacy /next-preview/* paths redirect permanently to the matching root paths. A static-only host would need export configuration and equivalent host redirects. Do not replace an existing Cloudflare deployment with this source archive.
-
-## Editing and integration
-
-- app/data.js, app/articles.js and public/media contain the localized source records and supplied assets. Public content is generated at build time. Some display strings remain in JSX.
-- app/interactions.jsx manages dialog navigation, video visibility and product views.
-- app/api.js and app/api.d.ts define the local mock and client interface. Dashboard edits do not publish to the pre-rendered website. The development role picker only simulates access. Production disables the dashboard.
-- docs/API-CONTRACT.md and docs/openapi.yaml describe the future DRF implementation. No Django code, real login, mail transport or production uploads are included.
-- Confirm translations, claims, specifications, certificates, PDF catalogs, official contacts and approved policies before launch. The legal pages only describe preview behavior.
+- 28 existing routes per language, RTL, public content and metadata preserved. Existing bundled approved site content is available if public API data is missing or temporarily unavailable. Studio and inquiry submission do not falsely report success when the API fails.
+- `app/public-content.js` reads the published-only API and SEO manifest with validated localized field projections. Draft/private records are never read from public endpoints. Published noindex and canonical directives are honored; preview robots/sitemap stay non-indexable even during backend downtime.
+- `app/api/v1/[...path]/route.js` is an allowlisted server-only same-origin proxy. `app/api.js` is the REST transport; authentication and grants come from Django, not frontend mocks.
+- `docs/API-CONTRACT.md` and `docs/openapi.yaml` match the Django contract. Production needs approved content, persistent storage, shared caching, malware screening, complete translations, legal text and legitimate factory/product data.

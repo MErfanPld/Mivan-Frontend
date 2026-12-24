@@ -1,13 +1,14 @@
 import { routes, url, origin } from "./data";
-export default function sitemap() {
-  return routes
-    .filter((r) => r !== "trade/thank-you")
-    .flatMap((r) =>
-      ["en", "ar"].map((l) => ({
-        url: origin + url(l, r),
-        alternates: {
-          languages: { en: origin + url("en", r), ar: origin + url("ar", r) },
-        },
-      })),
-    );
+import { getPublicSite,pageSeo } from "./public-content";
+export const dynamic="force-dynamic";
+export default async function sitemap() {
+  if (process.env.MIVAN_QA_PREVIEW === "1" || process.env.VERCEL_ENV === "preview") return [];
+  const site=await getPublicSite();
+  return [...new Set(site.routes)].filter(path=>{
+    const seo=pageSeo(site,path,"en");
+    return seo.indexable && (routes.includes(path) || seo.explicit);
+  }).flatMap(path=>["en","ar"].map(l=>{
+    const seo=pageSeo(site,path,l);
+    return {url:origin+url(l,path),alternates:{languages:seo.alternates},...(seo.lastModified?{lastModified:seo.lastModified}:{})};
+  }));
 }

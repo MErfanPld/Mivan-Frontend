@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { routes, products, homeFilms, information } from "./app/data.js";
-import { api, groups } from "./app/api.js";
+import { api, allowedModules, ApiError } from "./app/api.js";
 test("unique routes and localized entries", () => {
   assert.equal(new Set(routes).size, routes.length);
   for (const l of ["en", "ar"])
@@ -30,30 +30,45 @@ test("all film and poster variants exist", () => {
           fs.existsSync("public/media/film-" + f.art + variant + "." + ext),
         );
 });
-test("local lifecycle across modules", async () => {
-  const db = new Map();
-  globalThis.localStorage = {
-    getItem: (k) => db.get(k) ?? null,
-    setItem: (k, v) => db.set(k, v),
+test("server grant visibility and real API transport", async () => {
+  assert.ok(allowedModules(["content.read"]).includes("Products"));
+  assert.ok(!allowedModules(["content.read","content.write"]).includes("Users"));
+  assert.ok(!allowedModules(["content.read","content.write"]).includes("Inquiries"));
+  assert.deepEqual(allowedModules(["accounts.manage"]),["Users","Roles"]);
+  const old=globalThis.fetch;
+  const calls=[];
+  const id="00000000-0000-4000-8000-000000000001";
+  const entry={id,module:"Categories",en:"Test",ar:"تجربة",fields:{slug:"test"},asset:"",status:"draft",version:1};
+  globalThis.fetch=async (url,options)=>{
+    calls.push({url,options});
+    if(url.includes("auth/csrf"))return Response.json({token:"csrf-example"});
+    if(url.includes("auth/login"))return Response.json({id,email:"test@example.invalid",permissions:["content.read"],roles:["Viewer"]});
+    if(url.includes("admin/entries/"+id+"/publish/"))return Response.json({...entry,status:"published",version:2});
+    if(url.includes("admin/entries/"+id+"/")&&options.method==="PATCH")return Response.json({...entry,version:2});
+    if(url.includes("admin/entries/")&&options.method==="POST")return Response.json(entry,{status:201});
+    if(url.includes("admin/entries/"))return Response.json({count:1,results:[entry]});
+    if(url.includes("inquiries/"))return Response.json({id},{status:201});
+    return Response.json({detail:"Permission denied."},{status:403});
   };
-  for (const module of groups) {
-    const x = await api.save({
-      module,
-      en: "Test",
-      ar: "تجربة",
-      status: "draft",
-      fields: "{}",
-      asset: "",
-    });
-    await api.save({ ...x, status: "published" });
-    assert.equal(
-      (await api.list()).find((r) => r.id === x.id).status,
-      "published",
-    );
-    await api.remove(x.id);
-    assert.ok(!(await api.list()).some((r) => r.id === x.id));
-  }
-  assert.equal((await api.inquire({ name: "Example" })).module, "Inquiries");
+  try {
+    const session=await api.login("test@example.invalid","test-only");
+    assert.deepEqual(session.roles,["Viewer"]);
+    const login=calls.find(c=>c.url.includes("auth/login"));
+    assert.equal(login.options.headers["X-CSRFToken"],"csrf-example");
+    assert.equal(login.options.credentials,"same-origin");
+    const created=await api.save({...entry,id:"",fields:'{"slug":"test"}'});
+    assert.equal(created.id,id);
+    const saved=await api.save({...created,fields:created.fields});
+    const write=calls.find(c=>c.options.method==="PATCH");
+    assert.equal(JSON.parse(write.options.body).version,1);
+    assert.ok(!("status" in JSON.parse(write.options.body)));
+    assert.equal(saved.version,2);
+    assert.equal((await api.transition(created,"publish")).status,"published");
+    assert.equal((await api.list("Categories",{page:2,pageSize:8,search:"test"})).count,1);
+    assert.ok(calls.some(c=>c.url.includes("page=2")));
+    assert.equal((await api.inquire({name:"Test",email:"test@example.invalid",message:"test body",topic:"contact",language:"en"})).id,id);
+    await assert.rejects(api.session(),error=>error instanceof ApiError&&error.status===403);
+  } finally {globalThis.fetch=old;}
 });
 test("contract references resolve", () => {
   const spec = JSON.parse(fs.readFileSync("docs/openapi.yaml"));
@@ -68,3 +83,5 @@ test("contract references resolve", () => {
     return v;
   });
 });
+
+import "./public-content.test.mjs";

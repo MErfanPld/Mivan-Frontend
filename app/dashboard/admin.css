@@ -1294,3 +1294,17 @@ header .mobileMark {
     display: none;
   }
 }
+
+/* Real server connection states: no demo auth or browser persistence. */
+.login form label + label { margin-top: 15px; }
+.login form input { min-height: 48px; }
+.api-error { display:block; white-space: pre-wrap; overflow-wrap:anywhere; color:#a51b28; background:#fff1f2; border:1px solid #f7d8dc; border-radius:10px; padding:12px; margin-block:14px; font-size:13px; }
+.loading-note { color:var(--muted); margin-block:10px; font-size:13px; }
+.account > div:nth-child(2) { min-width:0; flex:1; }
+.account small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.grant-option { display:flex !important; flex-direction:row; align-items:center; gap:9px !important; }
+.grant-option input[type=checkbox] { width:17px !important; height:17px; flex:none; }
+.block .secondary-action { width:100%; min-height:40px; border:1px solid var(--stroke); border-radius:10px; color:var(--blue); }
+.publish-action { background:#15704e; }
+.badge.assigned { background:#e9edff; color:#384fac; }
+.badge.closed { background:#eceef2; color:#667085; }

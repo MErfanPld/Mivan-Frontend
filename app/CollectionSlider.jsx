@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { choose, media, productURL } from "./data";
+import { choose, productImage, productURL } from "./data";
 
 export function CollectionSlider({ l, items }) {
   const shelf = useRef(null);
@@ -82,7 +82,7 @@ export function CollectionSlider({ l, items }) {
             style={{ "--tone": p.color }}
           >
             <div className="shelf-picture">
-              <img src={media("cut-" + p.asset + ".webp")} alt={p.n[l]} loading="lazy" />
+              {productImage(p) && <img src={productImage(p)} alt={p.n[l]} loading="lazy" />}
             </div>
             <h3>{p.n[l]}</h3>
             <p>{p.sub[l]}</p>

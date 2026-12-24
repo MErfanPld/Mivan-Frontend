@@ -5,8 +5,8 @@ export const copy = {
   experience: pair("Find your flavour", "اختر نكهتك"),
   thanks: pair("Thank you", "شكراً لك"),
   inbox: pair(
-    "Your draft is saved in this browser. No message has been sent to Golden Wave.",
-    "حُفظت المسودة في هذا المتصفح ولم تُرسل أي رسالة إلى الموج الذهبي.",
+    "Thank you for your interest in Mivan. To contact Golden Wave, use the inquiry form.",
+    "شكراً لاهتمامكم بميوان. للتواصل مع الموج الذهبي، استخدموا نموذج الاستفسار.",
   ),
   contact: pair("Talk to Golden Wave", "تواصل مع الموج الذهبي"),
   trade: pair("Trade & distribution", "التجارة والتوزيع"),
@@ -55,16 +55,16 @@ export const copy = {
   terms: pair("Product information", "معلومات المنتج"),
   cookies: pair("Browser storage", "التخزين في المتصفح"),
   privacyNote: pair(
-    "The form saves your name, email address, topic and message on this device. Anyone using the same browser profile can see the draft. Use sample information only.",
-    "يحفظ النموذج الاسم والبريد الإلكتروني والموضوع والرسالة على هذا الجهاز. يستطيع كل من يستخدم ملف المتصفح نفسه الاطلاع على المسودة. استخدم بيانات تجريبية فقط.",
+    "The inquiry form processes the name, email address, topic and message you submit. Please provide only information relevant to your inquiry. Contact Golden Wave for questions about your information.",
+    "يعالج نموذج الاستفسار الاسم والبريد الإلكتروني والموضوع والرسالة التي ترسلها. يرجى تقديم المعلومات المتعلقة باستفسارك فقط. تواصل مع الموج الذهبي لأي أسئلة حول معلوماتك.",
   ),
   termsNote: pair(
     "The collection shows the packaging pictured for each drink. The website does not accept orders or payments. Check the current label for ingredients and nutritional information.",
     "تعرض المجموعة العبوات المصوّرة لكل مشروب. لا يستقبل الموقع الطلبات أو المدفوعات. راجع ملصق العبوة الحالي للمكونات والقيم الغذائية.",
   ),
   cookiesNote: pair(
-    "Clearing site data in your browser removes locally saved drafts and changes made in the preview dashboard. This action cannot be undone.",
-    "يؤدي مسح بيانات الموقع في المتصفح إلى حذف المسودات المحفوظة محلياً والتغييرات التي أجريتها في لوحة المعاينة. لا يمكن التراجع عن هذا الإجراء.",
+    "Essential session and security cookies support the dashboard and protect form submissions. Clearing your browser cookies can sign you out.",
+    "تساعد ملفات تعريف الارتباط الأساسية للجلسة والأمان في تشغيل لوحة التحكم وحماية إرسال النماذج. قد يؤدي حذف ملفات تعريف الارتباط في المتصفح إلى تسجيل خروجك.",
   ),
 };
 export const pages = {

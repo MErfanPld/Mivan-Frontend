@@ -502,7 +502,7 @@
     "/inquiries/": {
       "post": {
         "summary": "Contact, trade and distribution forms",
-        "description": "Anonymous · Contact, trade and distribution forms",
+        "description": "Submit only with CSRF token obtained from /auth/csrf/. Receipt ID only. No public readback.",
         "security": [],
         "parameters": [],
         "responses": {
@@ -1071,6 +1071,11 @@
                   "asset": {
                     "type": "string",
                     "description": "Media path or empty string"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Optional current version for atomic optimistic concurrency; stale versions return 409."
                   }
                 },
                 "minProperties": 1
@@ -1488,7 +1493,7 @@
       },
       "patch": {
         "summary": "Update Inquiry",
-        "description": "Studio · inquiries.change",
+        "description": "Assign an active account with inquiries.manage; status assigned requires assignee; new requires null. IDs are immutable.",
         "security": [
           {
             "session": []
@@ -1613,10 +1618,6 @@
                     "minLength": 5,
                     "maxLength": 2000
                   },
-                  "id": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
                   "status": {
                     "type": "string",
                     "enum": [
@@ -1626,7 +1627,13 @@
                     ]
                   },
                   "notes": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 5000
+                  },
+                  "assignee": {
+                    "format": "uuid",
+                    "type": "string",
+                    "nullable": true
                   }
                 },
                 "minProperties": 1
@@ -2045,6 +2052,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Malware scanner or validation service unavailable; upload rejected."
           }
         },
         "requestBody": {
@@ -2053,6 +2063,146 @@
             "multipart/form-data": {
               "schema": {
                 "$ref": "#/components/schemas/File"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/seo/manifest/": {
+      "get": {
+        "summary": "Published bilingual SEO metadata manifest",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Published page metadata, canonical, hreflang, lastModified and indexable flags",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "site",
+                    "generation",
+                    "pages"
+                  ],
+                  "properties": {
+                    "site": {
+                      "type": "string"
+                    },
+                    "generation": {
+                      "type": "integer"
+                    },
+                    "pages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Unchanged ETag"
+          }
+        }
+      }
+    },
+    "/seo/sitemap.xml": {
+      "get": {
+        "summary": "Published bilingual sitemap (frontend feed)",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Published bilingual sitemap (frontend feed)",
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Unchanged ETag"
+          }
+        }
+      }
+    },
+    "/seo/robots.txt": {
+      "get": {
+        "summary": "Frontend robots feed",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Frontend robots feed",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Unchanged ETag"
+          }
+        }
+      }
+    },
+    "/media/{id}/": {
+      "get": {
+        "summary": "Download validated media by UUID (public only once published; drafts restricted)",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Range",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Validated binary file"
+          },
+          "206": {
+            "description": "Partial MP4 content"
+          },
+          "404": {
+            "description": "Not found or unauthorized"
+          },
+          "416": {
+            "description": "Invalid range"
+          }
+        }
+      }
+    },
+    "/schema/": {
+      "get": {
+        "summary": "OpenAPI handoff schema",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OpenAPI JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
               }
             }
           }
@@ -2287,7 +2437,21 @@
             ]
           },
           "notes": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 5000
+          },
+          "assignee": {
+            "format": "uuid",
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
@@ -2298,7 +2462,10 @@
           "message",
           "id",
           "status",
-          "notes"
+          "notes",
+          "assignee",
+          "createdAt",
+          "updatedAt"
         ]
       },
       "Session": {

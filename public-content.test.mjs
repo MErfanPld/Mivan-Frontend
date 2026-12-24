@@ -1,0 +1,59 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { projectPublicSite,pageContent,pageSeo } from "./app/public-content.js";
+import { routes } from "./app/data.js";
+const id=(n)=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
+const r=(n,module,fields,en="English",ar="العربية",asset="",status="published")=>({id:id(n),module,en,ar,fields,asset,status,version:2,updatedAt:"2026-01-01T00:00:00Z"});
+const pair=(en,ar)=>({en,ar});
+test("approved fallback keeps all static routes and excludes thank-you from SEO",()=>{
+ const site=projectPublicSite();
+ assert.deepEqual(site.routes,routes);
+ assert.equal(site.products.length,5);
+ assert.equal(site.articles.length,3);
+ assert.equal(site.films.length,3);
+ assert.equal(pageSeo(site,"trade/thank-you","en").indexable,false);
+ assert.equal(pageSeo(site,"story","ar").indexable,true);
+ assert.deepEqual(site.livePaths,[]);
+});
+test("only published records override copy and route, media and SEO remain safe",()=>{
+ const secure="/api/v1/media/"+id(1)+"/";
+ const rows=[
+ r(1,"Media",{mime:"image/webp"},"Image","صورة",secure),
+ r(2,"Pages",{path:"story",heading:pair("Live Heading","العنوان المنشور"),sections:[id(3)]}),
+ r(3,"Sections",{path:"story",page:id(2),position:1,body:pair("Published paragraph","فقرة منشورة")}),
+ r(4,"SEO",{path:"story",title:pair("Live SEO","عنوان سيو"),description:pair("Verified text","وصف") ,canonicalPath:"story",indexable:false,socialImage:id(1)}),
+ r(5,"Pages",{path:"private-draft"},"SECRET-DRAFT","سري","","draft"),
+ r(6,"Categories",{slug:"sparkling"},"New category","تصنيف"),
+ r(7,"Products",{slug:"limona",group:id(6),n:pair("Published drink","مشروب"),sub:pair("Live sub","نكهة"),desc:pair("Live desc","وصف"),pack:pair("Glass","زجاج"),color:"#abc123"},"Live","منشور",secure),
+ r(8,"Specifications",{product:id(7),verified:true,ingredients:pair("Verified ingredients","مكونات مؤكدة")}),
+ r(9,"Products",{slug:"menta",group:id(6),n:pair("DRAFT PRODUCT","مسودة"),sub:pair("Draft","مسودة"),desc:pair("Draft","مسودة"),pack:pair("Glass","زجاج"),color:"#abc123"},"Draft","مسودة","","draft"),
+ r(10,"Pages",{path:"new-live"},"Published page","صفحة"),
+ r(11,"Menus",{location:"header",links:[{page:id(10),label:pair("Custom link","رابط") },"private-draft"]}),
+ ];
+ const site=projectPublicSite(rows,null,true);
+ assert.equal(pageContent(site,"story","en").title,"Live Heading");
+ assert.equal(pageContent(site,"story","ar").body,"فقرة منشورة");
+ assert.equal(pageSeo(site,"story","en").title,"Live SEO");
+ assert.equal(pageSeo(site,"story","en").image,secure);
+ assert.equal(pageSeo(site,"story","ar").indexable,false);
+ assert.ok(!site.routes.includes("private-draft"));
+ assert.ok(site.routes.includes("new-live"));
+ assert.equal(site.products.find(p=>p.slug==="limona").n.en,"Published drink");
+ assert.equal(site.products.find(p=>p.slug==="limona").image,secure);
+ assert.equal(site.products.find(p=>p.slug==="limona").specifications[0].ingredients.en,"Verified ingredients");
+ assert.equal(site.products.find(p=>p.slug==="menta").n.en,"Menta");
+ assert.deepEqual(site.menus.header.map(x=>x.path),["new-live"]);
+ assert.equal(site.mediaFor("https://evil.invalid/foo.webp"),null);
+ assert.equal(site.mediaFor("/api/v1/media/"+id(99)+"/"),null);
+});
+
+test("QA preview fallback remains non-indexable", () => {
+  const old=process.env.MIVAN_QA_PREVIEW;
+  process.env.MIVAN_QA_PREVIEW="1";
+  try {
+    const site=projectPublicSite([],null);
+    const seo=pageSeo(site,"","en");
+    assert.equal(seo.indexable,false);
+    assert.equal(seo.follow,false);
+  } finally { if(old===undefined) delete process.env.MIVAN_QA_PREVIEW; else process.env.MIVAN_QA_PREVIEW=old; }
+});

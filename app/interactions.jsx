@@ -11,8 +11,9 @@ import {
   products,
   families,
   productURL,
+  productImage,
 } from "./data";
-export function Language({ l, paths, footer = false }) {
+export function Language({ l, paths, footer = false, localLabels = labels }) {
   const ref = useRef(null),
     other = l === "en" ? "ar" : "en";
   useEffect(() => {
@@ -47,20 +48,25 @@ export function Language({ l, paths, footer = false }) {
         lang={other}
         dir="auto"
       >
-        {labels[l].language}
+        {localLabels[l].language}
       </a>
     </details>
   );
 }
-export function Navigation({ l, paths, light }) {
-  const L = labels[l],
+export function Navigation({ l, paths, light, siteNav }) {
+  const localLabels = siteNav?.labels || labels, localFamilies=siteNav?.families || families, localProducts=siteNav?.products || products;
+  const L = localLabels[l],
     ref = useRef(null),
     opener = useRef(null),
     pendingFocus = useRef("");
   const [section, setSection] = useState(""),
     [group, setGroup] = useState(""),
     [opened, setOpened] = useState(false);
-  const sections = ["drinks", "story", "trade", "contact"];
+  const menu = siteNav?.menu;
+  const sectionFor = (path) => path === "drinks" || path.startsWith("drinks/") ? "drinks" : ["story","production","quality","experience","articles","gallery"].includes(path) ? "story" : path === "trade" || path.startsWith("trade/") || path === "catalogs" ? "trade" : path;
+  const sections = menu ? [...new Set(menu.map(link => sectionFor(link.path)))] : ["drinks", "story", "trade", "contact"];
+  const allowed = (path) => !menu || menu.some(link => link.path === path);
+  const titleOf=(path,fallback)=>menu?.find(link=>link.path===path)?.title?.[l] || fallback;
 
   function close() {
     if (ref.current?.open) ref.current.close();
@@ -81,7 +87,7 @@ export function Navigation({ l, paths, light }) {
   }, [opened, section, group]);
 
   const [production, quality, gallery, catalogs] = more(l);
-  const links =
+  const defaultLinks =
     section === "story"
       ? [
           ["story", L.story],
@@ -99,11 +105,12 @@ export function Navigation({ l, paths, light }) {
           catalogs,
           ["contact", L.contact],
         ];
+  const links = menu ? menu.filter(link=>sectionFor(link.path)===section).map(link=>[link.path,link.title[l]]) : defaultLinks;
   const mark = (dark, cls) => (
     <a className={cls} href={url(l)}>
       <img
-        alt={brand[l]}
-        src={media(dark ? "mivan-crest.webp" : "mivan-crest-light.webp")}
+        alt={siteNav?.brand?.[l] || brand[l]}
+        src={siteNav?.logo || media(dark ? "mivan-crest.webp" : "mivan-crest-light.webp")}
         width="82"
         height="82"
       />
@@ -133,7 +140,7 @@ export function Navigation({ l, paths, light }) {
           {L.menu}
         </button>
         {mark(light, "nav-mark")}
-        <Language l={l} paths={paths} />
+        <Language l={l} paths={paths} localLabels={localLabels} />
       </header>
       <dialog
         id="public-navigation"
@@ -173,32 +180,32 @@ export function Navigation({ l, paths, light }) {
             {mark(true, "panel-mark")}
             <button className="close" onClick={close} aria-label={L.close} />
           </div>
-          <nav className="menu-levels" aria-label={group ? families[group][l] : section ? L[section] : L.menu}>
+          <nav className="menu-levels" aria-label={group ? localFamilies[group][l] : section ? titleOf(section,L[section]) : L.menu}>
             {group ? (
               <div className="group-list active-level" key={group}>
-                <strong>{families[group][l]}</strong>
-                {navLink("drinks/" + group, choose(l, "View the range", "عرض المجموعة"))}
-                {products
-                  .filter((p) => p.group === group)
+                <strong>{localFamilies[group][l]}</strong>
+                {allowed("drinks/" + group) && navLink("drinks/" + group, titleOf("drinks/" + group,choose(l, "View the range", "عرض المجموعة")))}
+                {localProducts
+                  .filter((p) => p.group === group && allowed("drinks/"+p.group+"/"+p.slug))
                   .map((p) => (
                     <a
                       key={p.slug}
                       href={productURL(l, p)}
                       aria-current={paths === "drinks/" + p.group + "/" + p.slug ? "page" : undefined}
                     >
-                      {p.n[l]}
+                      {titleOf("drinks/"+p.group+"/"+p.slug,p.n[l])}
                     </a>
                   ))}
               </div>
             ) : section ? (
               <div className="sub-list active-level" key={section}>
-                <strong>{L[section]}</strong>
+                <strong>{titleOf(section,L[section])}</strong>
                 {section === "drinks" ? (
                   <>
-                    {navLink("drinks", L.all)}
-                    {Object.keys(families).map((k) => (
+                    {allowed("drinks") && navLink("drinks",titleOf("drinks",L.all))}
+                    {Object.keys(localFamilies).filter(k=>allowed("drinks/"+k) || localProducts.some(p=>p.group===k && allowed("drinks/"+k+"/"+p.slug))).map((k) => (
                       <button key={k} data-level-key={k} onClick={() => change(section, k)}>
-                        {families[k][l]}
+                        {titleOf("drinks/"+k,localFamilies[k][l])}
                         <i aria-hidden="true" />
                       </button>
                     ))}
@@ -210,9 +217,9 @@ export function Navigation({ l, paths, light }) {
             ) : (
               <div className="main-list active-level" key="main">
                 {sections.map((k) =>
-                  k === "contact" ? navLink(k, L[k]) : (
+                  !["drinks","story","trade"].includes(k) ? navLink(k,titleOf(k,L[k] || k)) : (
                     <button key={k} data-level-key={k} onClick={() => change(k)}>
-                      {L[k]}
+                      {titleOf(k,L[k])}
                       <i aria-hidden="true" />
                     </button>
                   ),
@@ -310,13 +317,13 @@ export function Film({ l, src, poster, mobile, mobilePoster, eager = false }) {
         {mobilePoster && (
           <source media="(max-width:680px)" srcSet={mobilePoster} />
         )}
-        <img
+        {poster && <img
           src={poster}
           className="poster"
           alt=""
           loading={eager ? "eager" : "lazy"}
           fetchPriority={eager ? "high" : undefined}
-        />
+        />}
       </picture>
       <video
         className={ready ? "visible" : ""}
@@ -385,10 +392,11 @@ export function Film({ l, src, poster, mobile, mobilePoster, eager = false }) {
 
 export function ProductGallery({ p, l }) {
   const [detail, set] = useState(false);
-  const pack = media("cut-" + p.asset + ".webp"),
+  const pack = productImage(p),
     macro = media(
       "label-" + (p.asset === "original" ? "can" : p.asset) + ".webp",
     );
+  if(!p.asset) return pack ? <div className="still-life"><img src={pack} alt={p.n[l]} /></div> : null;
   return (
     <button
       className={"gallery " + (detail ? "zoom" : "")}
@@ -405,11 +413,11 @@ export function ProductGallery({ p, l }) {
         <span
           aria-hidden="true"
           className="detail-label"
-          style={{ backgroundImage: "url(" + macro + ")" }}
+          style={{ backgroundImage: "url(" + (p.details?.[1] || macro) + ")" }}
         />
         <span className={"detail-photo photo-" + p.asset}>
           <img
-            src={media(
+            src={p.details?.[2] || media(
               p.asset === "original"
                 ? "film-story-mobile.webp"
                 : p.asset === "vitavan"
@@ -424,19 +432,21 @@ export function ProductGallery({ p, l }) {
   );
 }
 
-export function FlavourFinder({ l }) {
-  const [active, set] = useState(products[0]);
+export function FlavourFinder({ l, items = products }) {
+  const [activeSlug, set] = useState(items[0]?.slug);
+  const active=items.find(p=>p.slug===activeSlug) || items[0];
+  if(!active) return null;
   return (
     <section id="flavours" className="finder">
       <div>
         <h2 className="eyebrow">{copy.experience[l]}</h2>
-        {products.map((p) => (
+        {items.map((p) => (
           <button
             key={p.slug}
             aria-pressed={p === active}
-            onClick={() => set(p)}
+            onClick={() => set(p.slug)}
           >
-            {taste[p.asset][l]}
+            {(p.taste || taste[p.asset] || p.sub)[l]}
           </button>
         ))}
       </div>
@@ -445,7 +455,7 @@ export function FlavourFinder({ l }) {
         href={productURL(l, active)}
         style={{ "--tone": active.color }}
       >
-        <img src={media("cut-" + active.asset + ".webp")} alt={active.n[l]} />
+        {productImage(active) && <img src={productImage(active)} alt={active.n[l]} />}
         <h3>{active.n[l]}</h3>
         <span className="text-link">{copy.discover[l]}</span>
       </a>

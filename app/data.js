@@ -1,7 +1,8 @@
 import { pages } from "./editorial.js";
 import { articles } from "./articles.js";
 export const base = "";
-export const media = (n) => base + "/media/" + n;
+export const media = (n) => typeof n === "string" && (n.startsWith("/media/") || /^\/api\/v1\/media\/[0-9a-f-]{36}\/$/i.test(n)) ? n : typeof n === "string" && n ? base + "/media/" + n : null;
+export const productImage = (p) => p?.image || (p?.asset ? media("cut-" + p.asset + ".webp") : null);
 export const url = (l, p = "") =>
   base + "/" + l + "/" + (p ? p.replace(/\/$/, "") + "/" : "");
 export const brand = {
@@ -162,7 +163,7 @@ export const extra = {
 export const more = (l) =>
   Object.entries(extra).map(([k, v]) => [k, v[Number(l === "ar")]]);
 export const origin =
-  process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+  (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/,"");
 
 export const homeFilms = [
   {
@@ -275,15 +276,15 @@ export function information(l, route) {
 }
 export const notices = {
   privacy: [
-    "This preview stores form drafts in this browser only. Clear site data to erase them.",
-    "تُحفظ مسودات النماذج في هذا المتصفح فقط. امسح بيانات الموقع لحذفها.",
+    "The inquiry form allows you to contact Golden Wave. Share only information relevant to your inquiry.",
+    "يتيح لك نموذج الاستفسار التواصل مع الموج الذهبي. شارك المعلومات المتعلقة باستفسارك فقط.",
   ],
   terms: [
-    "This preview is for product discovery. Confirm specifications and availability with Golden Wave before making trade decisions.",
-    "هذه المعاينة للتعرّف على المنتجات. تحقّق من المواصفات والتوفر مع الموج الذهبي قبل اتخاذ قرارات تجارية.",
+    "This website is for product discovery. Confirm specifications and availability with Golden Wave before making trade decisions.",
+    "هذا الموقع للتعرّف على المنتجات. تحقّق من المواصفات والتوفر مع الموج الذهبي قبل اتخاذ قرارات تجارية.",
   ],
   cookies: [
-    "The preview uses browser storage for local drafts and dashboard preferences. No advertising cookies are configured.",
-    "تستخدم المعاينة تخزين المتصفح للمسودات وتفضيلات لوحة التحكم. لم تُضبط ملفات تعريف ارتباط إعلانية.",
+    "This website uses essential browser cookies for session and security functionality.",
+    "يستخدم هذا الموقع ملفات تعريف الارتباط الأساسية للجلسة ووظائف الأمان.",
   ],
 };

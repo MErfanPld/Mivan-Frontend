@@ -3,6 +3,7 @@ import {
   choose,
   products,
   productURL,
+  productImage,
   media,
   url,
   families,
@@ -13,17 +14,19 @@ import {
 import { copy, pages, taste, featurePaths, familyImage } from "./editorial";
 import { ProductGallery, FlavourFinder, Film } from "./interactions";
 import Inquiry from "./Inquiry";
+import { pageContent } from "./public-content";
+import { VerifiedDocuments, ContentBlock } from "./PublicBlocks";
 import { CompleteCollection, CategoryLifestyle, RefinedRangeLinks } from "./Collection";
 export function Banner({ l, image, title, tag, kind = "", children }) {
   return (
     <section className={"cover " + kind}>
-      <img
+      {image && <img
         src={media(image)}
         width="1440"
         height="900"
         alt=""
         fetchPriority="high"
-      />
+      />}
       <div className="scrim" />
       <div className="cover-copy">
         <p className="eyebrow">{tag}</p>
@@ -42,26 +45,28 @@ export function PairPhotos({ a, b }) {
     </div>
   );
 }
-export function Range({ l, group }) {
-  const items = products.filter((p) => p.group === group);
+export function Range({ l, group, site }) {
+  const items = (site?.products || products).filter((p) => p.group === group);
+  const family=site?.families?.[group] || families[group], L=site?.labels?.[l] || labels[l];
+  const current=site ? pageContent(site,"drinks/"+group,l) : {};
   return (
     <>
       <section className="white-stage">
         <div>
-          <h1 className="eyebrow">{families[group][l]}</h1>
-          <p>{copy[group][l]}</p>
+          <h1 className="eyebrow">{current.title || family[l]}</h1>
+          <p>{current.body || site?.categoryDescriptions?.[group]?.[l] || copy[group]?.[l] || ""}</p>
         </div>
         <div className="still-life">
-          {items.slice(0, 2).map((p) => (
+          {items.filter(productImage).slice(0, 2).map((p) => (
             <img
-              src={media("cut-" + p.asset + ".webp")}
+              src={productImage(p)}
               key={p.slug}
               alt={p.n[l]}
             />
           ))}
         </div>
       </section>
-      <nav className="chips range-tabs" aria-label={families[group][l]}>
+      <nav className="chips range-tabs" aria-label={family[l]}>
         {items.map((p) => (
           <a key={p.slug} href={"#" + p.slug}>
             {p.n[l]}
@@ -79,9 +84,9 @@ export function Range({ l, group }) {
             <h2>
               <a href={productURL(l, p)}>{p.n[l]}</a>
             </h2>
-            <p className="eyebrow">{families[group][l]}</p>
+            <p className="eyebrow">{family[l]}</p>
             <p className="big-sub">{p.desc[l]}</p>
-            <span className="taste">{taste[p.asset][l]}</span>
+            <span className="taste">{(p.taste || taste[p.asset] || p.sub)[l]}</span>
             <a className="text-link" href={productURL(l, p)}>
               {copy.discover[l]}
             </a>
@@ -89,10 +94,10 @@ export function Range({ l, group }) {
           <ProductGallery l={l} p={p} />
         </section>
       ))}
-      <CategoryLifestyle l={l} group={group}/>
+      <CategoryLifestyle l={l} group={group} site={site}/>
       <div className="section center">
         <a className="button" href={url(l, "drinks")}>
-          {labels[l].all}
+          {L.all}
         </a>
       </div>
     </>
@@ -221,14 +226,15 @@ export function TradeRows({ l }) {
     </div>
   );
 }
-export function Contact({ l, topic = "contact" }) {
+export function Contact({ l, topic = "contact", site }) {
+  const current=site ? pageContent(site,"contact",l) : {};
   return (
     <>
       <section className="contact-intro brand-contact-intro">
         <div>
           <p className="eyebrow">{labels[l].contact}</p>
-          <h1>{copy.contact[l]}</h1>
-          <p>{information(l, "contact")[2]}</p>
+          <h1>{current.title || copy.contact[l]}</h1>
+          <p>{current.body || information(l, "contact")[2]}</p>
           <a className="button" href="#inquiry">{choose(l, "Your inquiry", "استفساركم")}</a>
         </div>
       </section>
@@ -247,8 +253,9 @@ export function Contact({ l, topic = "contact" }) {
     </>
   );
 }
-export function Special({ l, route }) {
-  const p = pages[route],
+export function Special({ l, route, site }) {
+  const current=site ? pageContent(site,route,l) : {};
+  const original=pages[route], p = {...original, title:{...original.title,[l]:current.title || original.title[l]}, body:{...original.body,[l]:current.body || original.body[l]}, image:current.image || original.image},
     L = labels[l],
     ask = (
       <a className="button" href="#inquiry">
@@ -267,8 +274,8 @@ export function Special({ l, route }) {
           <h2>{choose(l, "Which flavour speaks to you?", "أي نكهة تناسب ذوقك؟")}</h2>
           <p>{choose(l, "Choose a flavour below to see the corresponding Mivan drink and explore its packaging and serving suggestion.", "اختر نكهة أدناه لعرض مشروب ميوان المقابل واستكشاف عبوته واقتراح تقديمه.")}</p>
         </section>
-        <div className="brand-finder"><FlavourFinder l={l} /></div>
-        <CompleteCollection l={l} />
+        <div className="brand-finder"><FlavourFinder l={l} items={site?.products || products} /></div>
+        <CompleteCollection l={l} site={site} />
       </>
     );
   if (route === "trade/thank-you")
@@ -277,9 +284,9 @@ export function Special({ l, route }) {
         <img className="receipt-image" src={media(p.image)} alt="" />
         <section className="receipt center">
           <h1 className="eyebrow">{p.title[l]}</h1>
-          <p>{p.body[l]}</p>
-          <a className="text-link" href={url(l)}>
-            {copy.home[l]}
+          <p>{choose(l,"Thank you for your interest in Mivan. To contact Golden Wave use the inquiry form.","شكراً لاهتمامكم بميوان. للتواصل مع الموج الذهبي، استخدموا نموذج الاستفسار.")}</p>
+          <a className="text-link" href={url(l,"contact")}>
+            {labels[l].contact}
           </a>
         </section>
       </>
@@ -312,7 +319,7 @@ export function Special({ l, route }) {
         title={choose(l, "The Mivan range in motion", "مجموعة ميوان بالحركة")}
         body={choose(l, "From Original Malt to our sparkling collection, explore the drinks and formats shown in the range.", "من الشعير الأصلي إلى مجموعة المشروبات الغازية، استكشف المشروبات والعبوات المعروضة في المجموعة.")}/>
       <TradeBrief l={l} exporting={exporting} />
-      <CompleteCollection l={l} />
+      <CompleteCollection l={l} site={site} />
       <EditorialPanel l={l} flip={exporting} tag={copy.format[l]}
         title={choose(l, "Choose the right range for your inquiry", "اختر المجموعة المناسبة لاستفساركم")}
         body={copy.story[l]} image={exporting ? "mivan-citrus-editorial.webp" : "mivan-original-editorial.webp"}
@@ -322,8 +329,9 @@ export function Special({ l, route }) {
     </>
   );
 }
-export function BrandPage({ l, route }) {
-  const x = information(l, route),
+export function BrandPage({ l, route, site }) {
+  const current=site ? pageContent(site,route,l) : {};
+  const original=information(l,route), x=[current.image || original[0],current.title || original[1],current.body || original[2],current.link ?? original[3],current.cta || original[4]],
     L = labels[l],
     isTrade = route === "trade",
     story = route === "story",
@@ -336,7 +344,7 @@ export function BrandPage({ l, route }) {
         l={l}
         kind={"info-cover info-" + route}
         image={
-          story ? "film-story.webp" : factory ? "film-collection.webp" : x[0]
+          current.image || (story ? "film-story.webp" : factory ? "film-collection.webp" : x[0])
         }
         tag={heading === x[1] ? brand[l] : heading}
         title={x[1]}
@@ -354,7 +362,7 @@ export function BrandPage({ l, route }) {
             <p className="eyebrow">{labels[l].drinks}</p>
             <h2>{choose(l, "Explore the Mivan range", "اكتشف مجموعة ميوان")}</h2>
             <p className="trade-range-summary">{copy.story[l]}</p>
-            <RefinedRangeLinks l={l} />
+            <RefinedRangeLinks l={l} site={site} />
           </section>
           <BusinessResources l={l}/>
           <InquiryBand l={l} route="trade" />
@@ -376,25 +384,22 @@ export function BrandPage({ l, route }) {
             <p>{copy.process[l]}</p>
             <a className="button" href={url(l, "production")}>{x[4]}</a>
           </section>
-          <CompleteCollection l={l} />
+          <CompleteCollection l={l} site={site} />
         </>
       ) : quality ? (
         <section className="section quality-note center">
           <h2 className="eyebrow">{copy.request[l]}</h2>
           <p>{copy.quality[l]}</p>
-          <p>
-            {choose(
-              l,
-              "No verified files available yet.",
-              "لا توجد ملفات معتمدة متاحة حالياً.",
-            )}
-          </p>
+          {site?.documents?.Certificates.some(doc=>doc.language===l)
+            ? <VerifiedDocuments l={l} items={site.documents.Certificates}/>
+            : <p>{choose(l,"No verified files available yet.","لا توجد ملفات معتمدة متاحة حالياً.")}</p>}
           <a className="button" href={url(l, "contact")}>
             {L.contact}
           </a>
         </section>
       ) : (
         <>
+          {factory && site?.production?.map(block=><ContentBlock key={block.id} l={l} block={{...block,link:null}}/>)}
           <PairPhotos
             a="film-trade.webp"
             b="film-collection-mobile.webp"
