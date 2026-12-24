@@ -1,11 +1,16 @@
 "use client";
+import { useContext } from "react";
+import { Locale } from "./ui";
 const choices = {
+  group: ["", "malt", "sparkling"],
+  language: ["en", "ar"],
   role: ["Admin", "Editor", "Viewer"],
   topic: ["contact", "trade", "distribution"],
 };
 function Fields({ value, set, path = [] }) {
+  const { t, num } = useContext(Locale);
   const key = path.at(-1),
-    title = String(key ?? "Details").replace(/([a-z])([A-Z])/g, "$1 $2");
+    title = typeof key === "number" ? num(key + 1) : t(key ?? "details");
   if (Array.isArray(value))
     return (
       <fieldset>
@@ -23,7 +28,7 @@ function Fields({ value, set, path = [] }) {
               type="button"
               onClick={() => set(value.filter((_, j) => j !== i))}
             >
-              Remove item
+              {t("removeItem")}
             </button>
           </div>
         ))}
@@ -31,7 +36,7 @@ function Fields({ value, set, path = [] }) {
           type="button"
           onClick={() => set([...value, key === "sections" ? ["", ""] : ""])}
         >
-          Add item
+          {t("add")}
         </button>
       </fieldset>
     );
@@ -60,19 +65,21 @@ function Fields({ value, set, path = [] }) {
         {title}
       </label>
     );
-  if (choices[key])
+  if (choices[key] && (!value || choices[key].includes(value)))
     return (
       <label>
         {title}
         <select value={value} onChange={(e) => set(e.target.value)}>
           {choices[key].map((x) => (
-            <option key={x}>{x}</option>
+            <option key={x} value={x}>
+              {x ? t(x) : "—"}
+            </option>
           ))}
         </select>
       </label>
     );
   const props = {
-    dir: path.includes("ar") ? "rtl" : "auto",
+    dir: path.includes("ar") ? "rtl" : "ltr",
     value: value ?? "",
     onChange: (e) =>
       set(typeof value === "number" ? Number(e.target.value) : e.target.value),
@@ -100,6 +107,7 @@ function Fields({ value, set, path = [] }) {
   );
 }
 export default function Properties({ text, onChange }) {
+  const { t } = useContext(Locale);
   let obj;
   try {
     obj = JSON.parse(text);
@@ -110,9 +118,10 @@ export default function Properties({ text, onChange }) {
         <Fields value={obj} set={(x) => onChange(JSON.stringify(x, null, 2))} />
       )}
       <details>
-        <summary>Advanced properties · JSON</summary>
+        <summary>{t("json")}</summary>
         <textarea
           aria-label="JSON"
+          dir="ltr"
           className="json"
           required
           value={text}
