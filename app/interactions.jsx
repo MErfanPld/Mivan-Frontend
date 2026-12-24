@@ -11,141 +11,199 @@ import {
   families,
   productURL,
 } from "./data";
+export function Language({ l, paths, footer = false }) {
+  const ref = useRef(null),
+    other = l === "en" ? "ar" : "en";
+  useEffect(() => {
+    const outside = (e) => {
+      if (ref.current && !ref.current.contains(e.target))
+        ref.current.open = false;
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, []);
+  return (
+    <details
+      className="language"
+      ref={ref}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          ref.current.open = false;
+          ref.current.querySelector("summary").focus();
+        }
+      }}
+    >
+      <summary>
+        {footer
+          ? choose(l, "Language · EN", "اللغة · ع")
+          : choose(l, "English", "العربية")}
+        <i />
+      </summary>
+      <a
+        className="nav-lang"
+        href={url(other, paths)}
+        hrefLang={other}
+        lang={other}
+        dir="auto"
+      >
+        {labels[l].language}
+      </a>
+    </details>
+  );
+}
 export function Navigation({ l, paths, light }) {
   const L = labels[l],
     ref = useRef(null),
     opener = useRef(null);
-  const [selection, set] = useState("drinks"),
-    other = l === "en" ? "ar" : "en";
-  const links = [
-    ["drinks", L.drinks],
-    ["story", L.story],
-    ["articles", L.articles],
-    ["trade", L.trade],
-    ["contact", L.contact],
-  ];
+  const [section, setSection] = useState(""),
+    [group, setGroup] = useState("");
+  const sections = ["drinks", "story", "trade", "articles", "contact"];
   function close() {
-    ref.current?.close();
-    opener.current?.focus();
+    ref.current.close();
+    opener.current.focus();
   }
+  function change(s, g = "") {
+    setSection(s);
+    setGroup(g);
+    requestAnimationFrame(() => {
+      const panel = ref.current;
+      if (!panel?.open) return;
+      panel.scrollTop = 0;
+      panel
+        .querySelector(
+          g ? ".group-list a" : s ? ".sub-list a" : ".main-list button",
+        )
+        ?.focus({ preventScroll: true });
+    });
+  }
+  const [production, quality, gallery, catalogs] = more(l);
+  const links =
+    section === "story"
+      ? [["story", L.story], production, quality, gallery]
+      : [["trade", L.trade], catalogs, ["contact", L.contact]];
+  const mark = (dark, cls) => (
+    <a className={cls} href={url(l)}>
+      <img
+        alt={brand[l]}
+        src={media(dark ? "mivan-crest.webp" : "mivan-crest-light.webp")}
+        width="82"
+        height="82"
+      />
+    </a>
+  );
   return (
     <>
-      <header className={"nav " + (light ? "on-light" : "")}>
+      <header id="top" className={"nav " + (light ? "on-light" : "")}>
         <button
           ref={opener}
           className="menu-open"
-          onClick={() => ref.current.showModal()}
+          onClick={() => {
+            setSection("");
+            setGroup("");
+            ref.current.showModal();
+          }}
           aria-haspopup="dialog"
         >
-          <i aria-hidden="true" />
+          <i />
           {L.menu}
         </button>
-        <a className="nav-mark" href={url(l)}>
-          <img
-            alt={brand[l]}
-            src={media(light ? "mivan-crest.webp" : "mivan-crest-light.webp")}
-            width="69"
-            height="69"
-          />
-        </a>
-        <a
-          href={url(other, paths)}
-          hrefLang={other}
-          lang={other}
-          dir="auto"
-          className="nav-lang"
-        >
-          {L.language}
-        </a>
+        {mark(light, "nav-mark")}
+        <Language l={l} paths={paths} />
       </header>
       <dialog
-        ref={ref}
         className="nav-panel"
+        ref={ref}
         aria-label={L.menu}
-        onClick={(e) => {
-          if (e.target === ref.current) close();
-        }}
+        onClose={() => opener.current?.focus()}
       >
-        <div className="nav-sheet">
-          <button
-            className="close"
-            type="button"
-            onClick={close}
-            aria-label={L.close}
-          >
-            ×
-          </button>
-          <nav className="main-list" aria-label={L.menu}>
-            {links.map(([k, v]) =>
-              ["drinks", "story", "trade"].includes(k) ? (
-                <button
-                  key={k}
-                  type="button"
-                  className={selection === k ? "active" : ""}
-                  onClick={() => set(k)}
-                  aria-expanded={selection === k}
-                >
-                  {v}
-                </button>
-              ) : (
-                <a key={k} href={url(l, k)}>
-                  {v}
-                </a>
-              ),
+        <div className="nav-sheet" data-depth={group ? 2 : section ? 1 : 0}>
+          <button className="close" onClick={close} aria-label={L.close} />
+          {section && (
+            <button
+              className="previous"
+              aria-label={choose(l, "Back", "رجوع")}
+              onClick={() => change(group ? section : "")}
+            >
+              <i />
+            </button>
+          )}
+          {mark(true, "panel-mark")}
+          <nav className="menu-levels" aria-label={L.menu}>
+            <div className="main-list">
+              {sections.map((k) =>
+                ["articles", "contact"].includes(k) ? (
+                  <a key={k} href={url(l, k)}>
+                    {L[k]}
+                  </a>
+                ) : (
+                  <button
+                    key={k}
+                    onClick={() => change(section === k ? "" : k)}
+                    aria-expanded={section === k}
+                  >
+                    {L[k]}
+                    <i />
+                  </button>
+                ),
+              )}
+            </div>
+            {section && (
+              <div className="sub-list" key={section}>
+                <strong>{L[section]}</strong>
+                {section === "drinks" ? (
+                  <>
+                    <a href={url(l, "drinks")}>{L.all}</a>
+                    {Object.keys(families).map((k) => (
+                      <button
+                        key={k}
+                        onClick={() => change(section, group === k ? "" : k)}
+                        aria-expanded={group === k}
+                      >
+                        {families[k][l]}
+                        <i />
+                      </button>
+                    ))}
+                  </>
+                ) : (
+                  links.map(([k, t]) => (
+                    <a key={k} href={url(l, k)}>
+                      {t}
+                    </a>
+                  ))
+                )}
+              </div>
+            )}
+            {group && (
+              <div className="group-list" key={group}>
+                <a href={url(l, "drinks/" + group)}>{families[group][l]}</a>
+                {products
+                  .filter((p) => p.group === group)
+                  .map((p) => (
+                    <a key={p.slug} href={productURL(l, p)}>
+                      {p.n[l]}
+                    </a>
+                  ))}
+              </div>
             )}
           </nav>
-          <div className="sub-list" key={selection}>
-            {selection === "story" ? (
-              <>
-                <a href={url(l, "story")}>{L.story}</a>
-                {more(l).map(([r, t]) => (
-                  <a key={r} href={url(l, r)}>
-                    {t}
-                  </a>
-                ))}
-              </>
-            ) : selection === "trade" ? (
-              <>
-                <a href={url(l, "trade")}>{L.trade}</a>
-                <a href={url(l, "catalogs")}>{more(l)[3][1]}</a>
-                <a href={url(l, "production")}>
-                  {choose(l, "Production", "الإنتاج")}
-                </a>
-                <a href={url(l, "contact")}>{L.contact}</a>
-              </>
-            ) : (
-              <>
-                <a href={url(l, "drinks")}>{L.all}</a>
-                {Object.keys(families).map((k) => (
-                  <div key={k} className="nav-group">
-                    <a href={url(l, "drinks/" + k)}>{families[k][l]}</a>
-                    {products
-                      .filter((p) => p.group === k)
-                      .map((p) => (
-                        <a key={p.slug} href={productURL(l, p)}>
-                          {p.n[l]}
-                        </a>
-                      ))}
-                  </div>
-                ))}
-              </>
-            )}
-          </div>
           <img
             className="menu-media"
-            loading="lazy"
             src={media(
-              selection === "trade"
-                ? "mivan-original-editorial.webp"
-                : "mivan-citrus-editorial.webp",
+              section === "drinks"
+                ? "mivan-citrus-editorial.webp"
+                : section === "trade"
+                  ? "film-trade.webp"
+                  : "film-story.webp",
             )}
             alt=""
+            loading="lazy"
           />
         </div>
       </dialog>
     </>
   );
 }
+
 export function Film({ l, src, poster, mobile, mobilePoster, eager = false }) {
   const v = useRef(null),
     root = useRef(null),
@@ -284,52 +342,46 @@ export function Film({ l, src, poster, mobile, mobilePoster, eager = false }) {
   );
 }
 export function ProductGallery({ p, l }) {
-  const [active, set] = useState(0);
-  const views = [
-    media("cut-" + p.asset + ".webp"),
-    media(
-      p.asset === "original"
-        ? "mivan-original-editorial.webp"
-        : "cut-" + p.asset + ".webp",
-    ),
-  ];
+  const [detail, set] = useState(false);
+  const pack = media("cut-" + p.asset + ".webp"),
+    macro = media(
+      "label-" + (p.asset === "original" ? "can" : p.asset) + ".webp",
+    );
   return (
-    <div className="gallery" style={{ "--tone": p.color }}>
-      <div
-        className={
-          "gallery-visual " +
-          (active
-            ? p.asset === "original"
-              ? "editorial-visual"
-              : "macro-visual"
-            : "")
-        }
-      >
-        <img
-          className="gallery-img"
-          src={views[active]}
-          alt={p.n[l]}
-          width="490"
-          height="630"
+    <button
+      className={"gallery " + (detail ? "zoom" : "")}
+      aria-pressed={detail}
+      aria-label={choose(
+        l,
+        detail ? "View package" : "View close-up",
+        detail ? "عرض العبوة" : "صورة مقرّبة",
+      )}
+      onClick={() => set(!detail)}
+    >
+      <img className="pack" src={pack} alt={p.n[l]} />
+      <span className="collage">
+        <span
+          aria-hidden="true"
+          className="detail-label"
+          style={{ backgroundImage: "url(" + macro + ")" }}
         />
-      </div>
-      <div className="thumbs">
-        {views.map((v, i) => (
-          <button
-            type="button"
-            key={i}
-            aria-pressed={i === active}
-            aria-label={choose(
-              l,
-              i ? "View close-up" : "View package",
-              i ? "صورة مقرّبة" : "صورة العبوة",
-            )}
-            onClick={() => set(i)}
-          >
-            <img src={v} width="50" height="50" alt="" />
-          </button>
-        ))}
-      </div>
-    </div>
+        <img
+          className="detail-photo"
+          src={media(
+            p.asset === "original"
+              ? "film-story-mobile.webp"
+              : p.asset === "vitavan"
+                ? "film-trade-mobile.webp"
+                : "mivan-citrus-editorial.webp",
+          )}
+          style={{
+            objectPosition: { limona: "0%", menta: "50%", colamo: "100%" }[
+              p.asset
+            ],
+          }}
+          alt=""
+        />
+      </span>
+    </button>
   );
 }

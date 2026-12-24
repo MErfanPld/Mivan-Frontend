@@ -9,7 +9,12 @@ export const metadata = {
 export default async function Layout({ children, params }) {
   const { lang } = await params;
   return (
-    <html lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
+    // Browser writing assistants can add attributes to the document element before hydration.
+    <html
+      suppressHydrationWarning
+      lang={lang}
+      dir={lang === "ar" ? "rtl" : "ltr"}
+    >
       <head>
         <link
           rel="preload"

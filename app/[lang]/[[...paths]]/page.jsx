@@ -1,7 +1,7 @@
 import Inquiry from "../../Inquiry";
 import { more, homeFilms, information, origin, notices } from "../../data";
 import { notFound } from "next/navigation";
-import { Navigation, Film, ProductGallery } from "../../interactions";
+import { Navigation, Language, Film, ProductGallery } from "../../interactions";
 import {
   base,
   brand,
@@ -145,23 +145,23 @@ function Home({ l }) {
               poster={m("film-" + s.art + ".webp")}
               eager={i === 0}
             />
+            <nav className="scene-nav" aria-label={labels[l].menu}>
+              {homeFilms.map((f, n) => (
+                <a
+                  href={"#scene-" + n}
+                  aria-label={f[l][0]}
+                  key={f.id}
+                  aria-current={n === i ? "step" : undefined}
+                />
+              ))}
+            </nav>
             <div className="screen-copy">
-              <span className="chapter" dir="ltr">
-                0{i + 1} ─── 03
-              </span>
               <p className="eyebrow">{s[l][0]}</p>
               {i === 0 ? <h1>{s[l][1]}</h1> : <h2>{s[l][1]}</h2>}
               <a className="button filled" href={url(l, s.id)}>
                 {s[l][2]}
               </a>
             </div>
-            <a
-              className="screen-next"
-              href={i < 2 ? "#scene-" + (i + 1) : "#explore"}
-              aria-label={pick(l, "Next section", "القسم التالي")}
-            >
-              <i aria-hidden="true" />
-            </a>
           </section>
         ))}
       </div>
@@ -185,7 +185,7 @@ function Products({ l, group }) {
   let L = labels[l];
   return (
     <>
-      <section className="cover catalog-cover">
+      <section className={"cover catalog-cover " + (group || "")}>
         <img
           src={m(
             group === "malt"
@@ -198,11 +198,15 @@ function Products({ l, group }) {
         />
         <div className="scrim"></div>
         <div className="cover-copy">
-          <p className="eyebrow">MIVAN</p>
-          <h1>{group ? families[group][l] : L.drinks}</h1>
+          <p className="eyebrow">{L.drinks}</p>
+          <h1>
+            {group
+              ? families[group][l]
+              : pick(l, "The Mivan collection", "مجموعة ميوان")}
+          </h1>
         </div>
       </section>
-      <section className="section">
+      <section className="collection">
         <nav className="chips" aria-label={L.drinks}>
           <a className={!group ? "selected" : ""} href={url(l, "drinks")}>
             {L.all}
@@ -217,6 +221,31 @@ function Products({ l, group }) {
             </a>
           ))}
         </nav>
+        {!group &&
+          Object.entries(families).map(([k, name]) => (
+            <a className="collection-row" key={k} href={url(l, "drinks/" + k)}>
+              <div>
+                <h2>{name[l]}</h2>
+                <p className="eyebrow">MIVAN</p>
+                <p>
+                  {products
+                    .filter((p) => p.group === k)
+                    .map((p) => p.n[l])
+                    .join(" · ")}
+                </p>
+                <span className="text-link">{L.explore}</span>
+              </div>
+              <img
+                src={m(
+                  k === "malt"
+                    ? "mivan-original-editorial.webp"
+                    : "mivan-citrus-editorial.webp",
+                )}
+                alt={name[l]}
+                loading="lazy"
+              />
+            </a>
+          ))}
         <div className="products">
           {products
             .filter((p) => !group || p.group === group)
@@ -249,22 +278,31 @@ function Product({ l, p }) {
     <>
       <section className="product-hero" style={{ "--tone": p.color }}>
         <div className="product-lead">
-          <a className="back" href={url(l, "drinks/" + p.group)}>
+          <h1>{p.n[l]}</h1>
+          <a className="eyebrow" href={url(l, "drinks/" + p.group)}>
             {families[p.group][l]}
           </a>
-          <p className="eyebrow">MIVAN</p>
-          <h1>{p.n[l]}</h1>
-          <p className="big-sub">{p.sub[l]}</p>
-          <a className="button outlined" href="#flavour">
-            {pick(l, "Discover the drink", "اكتشف المشروب")}
-          </a>
+          <p className="big-sub">{p.desc[l]}</p>
         </div>
         <ProductGallery l={l} p={p} />
       </section>
+      <figure className="serve">
+        <img
+          src={m(
+            p.group === "malt"
+              ? "film-story.webp"
+              : "mivan-citrus-editorial.webp",
+          )}
+          alt={p.n[l]}
+          loading="lazy"
+        />
+      </figure>
       <section className="section center narrow" id="flavour">
         <p className="eyebrow">{pick(l, "Flavour", "النكهة")}</p>
         <h2>{p.sub[l]}</h2>
-        <p className="body-copy">{p.desc[l]}</p>
+        <a className="text-link" href={url(l, "drinks/" + p.group)}>
+          {families[p.group][l]}
+        </a>
       </section>
       <section className="pair">
         <div className="pair-image" style={{ "--tone": p.color }}>
@@ -358,15 +396,29 @@ function Info({ l, route }) {
   return (
     <>
       <section className={"cover info-cover info-" + route}>
-        <img src={m(x[0])} alt="" width="1300" height="850" />
+        <img
+          src={m(
+            route === "story"
+              ? "film-story.webp"
+              : route === "production"
+                ? "film-collection.webp"
+                : x[0],
+          )}
+          alt=""
+          width="1300"
+          height="850"
+        />
         <div className="scrim"></div>
         <div className="cover-copy">
-          <p className="eyebrow">{brand[l]}</p>
+          <p className="eyebrow">
+            {["quality", "gallery", "catalogs"].includes(route)
+              ? brand[l]
+              : titleFor(l, route)}
+          </p>
           <h1>{x[1]}</h1>
         </div>
       </section>
       <section className="section center narrow">
-        <h2>{titleFor(l, route)}</h2>
         <p className="body-copy">{x[2]}</p>
         {["trade", "contact"].includes(route) && (
           <Inquiry l={l} route={route} />
@@ -506,17 +558,25 @@ function Utility({ l, route }) {
     </section>
   );
 }
-function Footer({ l }) {
+function Footer({ l, path }) {
   return (
     <footer>
-      <img
-        src={m("mivan-crest-light.webp")}
-        alt={brand[l]}
-        width="78"
-        height="78"
-      />
+      <img src={m("mivan-crest.webp")} alt={brand[l]} width="78" height="78" />
+      <a
+        href="#top"
+        className="up"
+        aria-label={pick(l, "Back to top", "إلى الأعلى")}
+      ></a>
       <div className="foot-main">
-        {[...buttons(l), ...more(l)].map(([k, v]) => (
+        {buttons(l).map(([k, v]) => (
+          <a key={k} href={url(l, k)}>
+            {v}
+          </a>
+        ))}
+        <Language l={l} paths={path} footer />
+      </div>
+      <div className="foot-extra">
+        {more(l).map(([k, v]) => (
           <a key={k} href={url(l, k)}>
             {v}
           </a>
@@ -581,7 +641,7 @@ export default async function Page({ params }) {
         />
         {view}
       </main>
-      <Footer l={l} />
+      <Footer l={l} path={path} />
     </>
   );
 }
