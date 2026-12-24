@@ -1,4 +1,4 @@
-import "@fontsource-variable/vazirmatn";
+import "./fonts/vazirmatn.css";
 import "./admin.css";
 export const metadata = {
   title: "Mivan Studio",
