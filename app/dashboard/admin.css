@@ -1,0 +1,200 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f4f4f0;
+  font: 15px/1.5 system-ui;
+  color: #162e2c;
+}
+.shell {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+}
+aside {
+  background: #142e2c;
+  color: white;
+  padding: 20px;
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  overflow: auto;
+}
+strong {
+  display: block;
+  letter-spacing: 2px;
+  margin: 12px;
+}
+button,
+input,
+textarea,
+select {
+  padding: 10px 14px;
+  font: inherit;
+  border: 1px solid #d5dad7;
+  border-radius: 5px;
+  background: white;
+  color: inherit;
+  max-width: 100%;
+}
+button {
+  cursor: pointer;
+  background: #24534b;
+  color: white;
+  border: 0;
+}
+button:disabled {
+  opacity: 0.5;
+}
+aside button {
+  display: block;
+  text-align: left;
+  width: 100%;
+  background: none;
+}
+button:hover,
+button[aria-pressed="true"] {
+  background: #cfb88c;
+  color: #132b29;
+}
+main,
+.login {
+  padding: clamp(16px, 4vw, 70px);
+}
+.login {
+  max-width: 460px;
+  margin: 10vh auto;
+  background: white;
+}
+img,
+video {
+  width: 80px;
+  max-height: 70px;
+  object-fit: contain;
+}
+form video,
+form img {
+  width: 240px;
+  max-height: 200px;
+}
+header,
+.tools,
+section {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+header,
+section {
+  justify-content: space-between;
+}
+section {
+  background: white;
+  border-bottom: 1px solid #ddd;
+  padding: 16px;
+}
+section div {
+  flex: 1;
+  min-width: 110px;
+  overflow-wrap: anywhere;
+}
+small {
+  display: block;
+  color: #546765;
+  text-align: left;
+}
+.tools {
+  margin-bottom: 20px;
+}
+.overview {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 10px;
+}
+.overview button {
+  background: white;
+  color: inherit;
+  text-align: left;
+  padding: 22px;
+  border-bottom: 2px solid #cfb88c;
+}
+b {
+  display: block;
+  font: 32px Georgia;
+}
+fieldset {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+label {
+  display: grid;
+  gap: 6px;
+  margin-block: 14px;
+}
+textarea {
+  min-height: 84px;
+}
+.json {
+  font: 14px monospace;
+  min-height: 180px;
+}
+.danger,
+[role="alert"] {
+  color: #a12922;
+  background: white;
+  margin-inline: 8px;
+}
+@media (max-width: 760px) {
+  .shell {
+    display: block;
+  }
+  aside {
+    height: auto;
+    display: flex;
+    white-space: nowrap;
+    padding: 6px;
+  }
+  aside button {
+    width: auto;
+  }
+}
+
+.properties fieldset {
+  margin-block: 14px;
+  padding: 12px;
+  border: 1px solid #d5dad7;
+}
+.properties legend {
+  text-transform: capitalize;
+  font-weight: 600;
+}
+.properties label {
+  text-transform: capitalize;
+  grid-template-columns: minmax(65px, 1fr) minmax(0, 3fr);
+  align-items: center;
+}
+.properties textarea,
+.properties input {
+  width: 100%;
+  min-width: 0;
+}
+.properties details {
+  margin: 18px 0;
+}
+.properties summary {
+  cursor: pointer;
+}
+.properties button {
+  font-size: 13px;
+  margin: 6px 6px 6px 0;
+}
+@media (max-width: 600px) {
+  .properties label {
+    display: block;
+  }
+  .properties fieldset {
+    padding: 5px;
+  }
+}
