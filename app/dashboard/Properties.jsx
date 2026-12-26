@@ -1,133 +1,122 @@
 "use client";
 import { useContext } from "react";
 import { Locale } from "./ui";
-const choices = {
-  group: ["", "malt", "sparkling"],
-  language: ["en", "ar"],
-  role: ["Admin", "Editor", "Viewer"],
-  topic: ["contact", "trade", "distribution"],
-};
-function Fields({ value, set, path = [] }) {
-  const { t, num } = useContext(Locale);
-  const key = path.at(-1),
-    title = typeof key === "number" ? num(key + 1) : t(key ?? "details");
-  if (Array.isArray(value))
-    return (
-      <fieldset>
-        <legend>{title}</legend>
-        {value.map((v, i) => (
-          <div key={i}>
-            <Fields
-              value={v}
-              path={[...path, i]}
-              set={(next) =>
-                set(value.map((item, j) => (j === i ? next : item)))
-              }
-            />
-            <button
-              type="button"
-              onClick={() => set(value.filter((_, j) => j !== i))}
-            >
-              {t("removeItem")}
-            </button>
-          </div>
-        ))}
-        <button
-          type="button"
-          onClick={() => set([...value, key === "sections" ? ["", ""] : ""])}
-        >
-          {t("add")}
-        </button>
-      </fieldset>
-    );
-  if (value && typeof value === "object")
-    return (
-      <fieldset>
-        <legend>{title}</legend>
-        {Object.entries(value).map(([k, v]) => (
-          <Fields
-            key={k}
-            value={v}
-            path={[...path, k]}
-            set={(next) => set({ ...value, [k]: next })}
-          />
-        ))}
-      </fieldset>
-    );
-  if (typeof value === "boolean")
-    return (
-      <label>
-        <input
-          type="checkbox"
-          checked={value}
-          onChange={(e) => set(e.target.checked)}
-        />
-        {title}
-      </label>
-    );
-  if (choices[key] && (!value || choices[key].includes(value)))
-    return (
-      <label>
-        {title}
-        <select value={value} onChange={(e) => set(e.target.value)}>
-          {choices[key].map((x) => (
-            <option key={x} value={x}>
-              {x ? t(x) : "—"}
-            </option>
-          ))}
-        </select>
-      </label>
-    );
-  const props = {
-    dir: path.includes("ar") ? "rtl" : "ltr",
-    value: value ?? "",
-    onChange: (e) =>
-      set(typeof value === "number" ? Number(e.target.value) : e.target.value),
-  };
-  return (
-    <label>
-      {title}
-      {String(value).length > 85 || key === "message" ? (
-        <textarea {...props} />
-      ) : (
-        <input
-          {...props}
-          type={
-            key === "email"
-              ? "email"
-              : typeof value === "number"
-                ? "number"
-                : "text"
-          }
-          required={["email", "slug", "product"].includes(key)}
-          pattern={key === "slug" ? "[a-z0-9]+(-[a-z0-9]+)*" : undefined}
-        />
-      )}
-    </label>
-  );
+import { GRANTS } from "../api";
+import { CONTENT_LANGUAGES, localizedMap, expandLocalizedFields } from "./translations";
+import { optionalFields, arrayItem, labelKeys } from "./fieldSchemas";
+const choices={language:CONTENT_LANGUAGES,topic:["contact","trade","distribution"],location:["header","footer"],type:["website","email","phone","instagram","facebook","linkedin","youtube","whatsapp","x","tiktok"]};
+const lockedMediaFields=new Set(["mediaId","storageKey","mime","bytes","width","height","duration","derivatives","verified","checksum"]);
+function safeJson(text){try{return JSON.parse(text);}catch{return {};}}
+function Fields({value,set,path=[],options,labelOverride}){
+  const {t,num,lang}=useContext(Locale);
+  const key=path.at(-1),title=labelOverride?t(labelOverride):typeof key==="number"?num(key+1):t(key??"details");
+  const {module,roles,accounts,grants,references,contentLang}=options;
+  if(module==="Media"&&path.length===1&&lockedMediaFields.has(key)){
+    return <label>{title}<input readOnly value={typeof value==="object"?JSON.stringify(value):String(value??"")} dir="ltr"/></label>;
+  }
+  if(module==="Roles"&&key==="permissions"&&path.length===1&&Array.isArray(value)){
+    return <fieldset><legend>{t("permissions")}</legend>
+      {GRANTS.map(grant=><label className="grant-option" key={grant}>
+        <input type="checkbox" checked={value.includes(grant)} disabled={!grants.includes(grant)}
+          onChange={event=>set(event.target.checked?[...value,grant]:value.filter(x=>x!==grant))}/>
+        <span dir="ltr">{grant}</span>
+      </label>)}
+    </fieldset>;
+  }
+  if(module==="Users"&&key==="roles"&&path.length===1&&Array.isArray(value)&&roles.length){
+    return <fieldset><legend>{t("Roles")}</legend>
+      {roles.map(role=><label className="grant-option" key={role.id}>
+        <input type="checkbox" checked={value.includes(role.id)}
+          onChange={event=>set(event.target.checked?[...value,role.id]:value.filter(x=>x!==role.id))}/>
+        <span>{role[lang==="ar"?"ar":"en"]}</span>
+      </label>)}
+      {value.filter(id=>!roles.some(role=>role.id===id)).map(id=><label key={id}><span dir="ltr">{id}</span></label>)}
+    </fieldset>;
+  }
+  if(module==="Inquiries"&&key==="assignee"&&accounts.length){
+    const managers=accounts.filter(account=>{
+      const fields=safeJson(account.fields);
+      return fields.active!==false&&(fields.roles||[]).some(id=>safeJson(roles.find(r=>r.id===id)?.fields||"{}").permissions?.includes("inquiries.manage"));
+    });
+    return <label>{title}<select value={value||""} onChange={event=>set(event.target.value||null)}>
+      <option value="">—</option>
+      {value&&!managers.some(account=>account.id===value)&&<option value={value}>{value}</option>}
+      {managers.map(account=><option key={account.id} value={account.id}>{account.en}</option>)}
+    </select></label>;
+  }
+  const ancestor=path.at(-2);
+  const prop=typeof key==="number"?ancestor:key;
+  const linkModule=prop==="group"&&module==="Products"?"Categories":
+    ["product","products"].includes(prop)?"Products":
+    prop==="factory"?"Factory":
+    prop==="page"?"Pages":
+    prop==="parent"&&module==="Menus"?"Menus":
+    prop==="sections"&&module==="Pages"?"Sections":
+    (prop==="pack"&&module==="Specifications"||prop==="packs"&&module==="Products")?"Packaging":
+    ["media","image","pdf","logo","desktop","mobile","poster","mobilePoster","socialImage"].includes(prop)?"Media":null;
+  if((typeof value==="string"||value===null)&&linkModule&&references[linkModule]?.length){
+    const rows=references[linkModule];
+    const ids=rows.map(row=>row.id);
+    return <label>{title}<select value={value||""} onChange={e=>set(e.target.value)} required={["group","product"].includes(key)}>
+      <option value="">—</option>
+      {value&&!ids.includes(value)&&<option value={value}>{value}</option>}
+      {rows.map(row=><option key={row.id} value={row.id}>{row[contentLang|| (lang==="ar"?"ar":"en")]||row.en||row.ar}</option>)}
+    </select></label>;
+  }
+  if(Array.isArray(value)){
+    const articlePair=module==="Articles"&&path.at(-2)==="sections"&&typeof key==="number";
+    const videoTriplet=module==="Videos"&&path.length===1&&CONTENT_LANGUAGES.includes(key);
+    const fixed=articlePair||videoTriplet;
+    const labels=articlePair?["heading","body"]:videoTriplet?["caption","heading","cta"]:[];
+    return <fieldset><legend>{title}</legend>
+      {value.map((v,i)=><div key={i}>
+        <Fields value={v} path={[...path,i]} set={next=>set(value.map((item,j)=>j===i?next:item))} options={options} labelOverride={labels[i]}/>
+        {!fixed&&<button type="button" onClick={()=>set(value.filter((_,j)=>j!==i))}>{t("removeItem")}</button>}
+      </div>)}
+      {!fixed&&<button type="button" onClick={()=>set([...value,arrayItem(module,path)])}>{t("add")}</button>}
+    </fieldset>;
+  }
+  if(value&&typeof value==="object")return <fieldset><legend>{title}</legend>
+    {module==="Settings"&&key==="labels"&&<label>{t("addLabel")}<select value="" onChange={event=>{
+      const name=event.target.value;if(name)set(Object.fromEntries(CONTENT_LANGUAGES.map(l=>[l,{...(value[l]||{}),[name]:""}])));
+    }}><option value="">—</option>{labelKeys.filter(name=>!CONTENT_LANGUAGES.some(l=>Object.hasOwn(value[l]||{},name))).map(name=><option key={name} value={name}>{t(name)}</option>)}</select></label>}
+    {Object.entries(value).filter(([k])=>!contentLang||!(localizedMap(value)||(!path.length&&["Articles","Videos"].includes(module)))||!CONTENT_LANGUAGES.includes(k)||k===contentLang).map(([k,v])=><Fields key={k} value={v} path={[...path,k]} set={next=>set({...value,[k]:next})} options={options}/>)}
+  </fieldset>;
+  if(typeof value==="boolean")return <label className="grant-option">
+    <input type="checkbox" checked={value} onChange={e=>set(e.target.checked)}/>{title}
+  </label>;
+  if(choices[key]&&(key!=="type"||module==="Settings")&&(key!=="topic"||module==="Inquiries")&&(!value||choices[key].includes(value)))return <label>{title}<select value={value} onChange={e=>set(e.target.value)}>
+    {choices[key].map(item=><option key={item} value={item}>{t(item)}</option>)}
+  </select></label>;
+  // Null facts remain unknown unless the editor explicitly enters data.
+  if(value===null&&["nutrition","ingredients","servingBasis"].includes(key))
+    return <div><label>{title}<input readOnly value="—"/></label><button type="button" onClick={()=>set(key==="ingredients"?{en:"",ar:"",fr:"",ru:""}:key==="nutrition"?{servingBasis:{value:null,unit:""},nutrients:[]}:{value:null,unit:""})}>{t("enterVerifiedData")}</button></div>;
+  const optionalNumber=value===null&&["value","size","duration"].includes(key);
+  const props={dir:path.includes("ar")?"rtl":path.some(k=>CONTENT_LANGUAGES.includes(k))?"ltr":"auto",
+    lang:path.find(k=>CONTENT_LANGUAGES.includes(k)),value:value??"",
+    onChange:e=>set(typeof value==="number"||optionalNumber?e.target.value===""?null:Number(e.target.value):key==="assignee"&&!e.target.value?null:e.target.value)};
+  const multiLineKeys=["message","notes","description","desc","body","intro","copy","ingredients"];
+  const multiline=multiLineKeys.includes(labelOverride||key)||multiLineKeys.includes(path.at(-2));
+  return <label>{title}
+    {multiline?<textarea {...props} rows={4}/>:<input {...props}
+      type={key==="email"?"email":key==="publicationDate"||key==="validUntil"||key==="validFrom"?"date":typeof value==="number"||optionalNumber?"number":"text"}
+      step={["size","value"].includes(key)?"any":undefined}
+      required={["email","slug","product"].includes(key)&&module!=="Certificates"}
+      pattern={key==="slug"?"[a-z0-9]+(-[a-z0-9]+)*":undefined}/>}
+  </label>;
 }
-export default function Properties({ text, onChange }) {
-  const { t } = useContext(Locale);
-  let obj;
-  try {
-    obj = JSON.parse(text);
-  } catch {}
-  return (
-    <div className="properties">
-      {obj && typeof obj === "object" && Object.keys(obj).length > 0 && (
-        <Fields value={obj} set={(x) => onChange(JSON.stringify(x, null, 2))} />
-      )}
-      <details>
-        <summary>{t("json")}</summary>
-        <textarea
-          aria-label="JSON"
-          dir="ltr"
-          className="json"
-          required
-          value={text}
-          onChange={(e) => onChange(e.target.value)}
-        />
-      </details>
-    </div>
-  );
+export default function Properties({text,onChange,module,roles=[],accounts=[],grants=[],references={},contentLang}){
+  const {t}=useContext(Locale);
+  let object;
+  try{object=JSON.parse(text); if(contentLang)object=expandLocalizedFields(object,module);}catch{}
+  return <div className="properties">
+    {object&&typeof object==="object"&&!Array.isArray(object)&&Object.keys(object).length>0&&
+      <Fields value={object} set={next=>onChange(JSON.stringify(next,null,2))} options={{module,roles,accounts,grants,references,contentLang}}/>}
+    {object&&typeof object==="object"&&!Array.isArray(object)&&Object.keys(optionalFields[module]||{}).some(k=>!Object.hasOwn(object,k))&&
+      <label>{t("addProperty")}<select value="" onChange={event=>{
+        const key=event.target.value;if(key)onChange(JSON.stringify({...object,[key]:optionalFields[module][key]()},null,2));
+      }}><option value="">—</option>{Object.keys(optionalFields[module]||{}).filter(k=>!Object.hasOwn(object,k)).map(k=><option key={k} value={k}>{t(k)}</option>)}</select></label>}
+    <details><summary>{t("json")}</summary><textarea aria-label="JSON" dir="ltr" className="json" required
+      value={text} readOnly={module==="Media"} onChange={e=>onChange(e.target.value)}/></details>
+  </div>;
 }

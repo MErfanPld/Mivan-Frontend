@@ -1,28 +1,43 @@
 # Golden Wave / MIVAN
 
-The supplied source ZIP was restored into the empty MErfanPld/Mivan-Frontend clone. It identified source revision d7398945e33e116a7f9e6cb3dbea3fb5c55db8da. The ZIP did not include Git history.
+Next.js public website in English, Arabic, French and Russian, with an authenticated editorial Studio connected to the [Django API](https://github.com/MErfanPld/Mivan-API). The original URLs and Arabic RTL layout are preserved. No credential, session or private CMS data belongs in a browser-visible environment variable.
 
-## Local development
+## Local integration test
 
-Use Node.js 24 LTS or later and run these commands from the repository root.
+Start a dedicated **local test database** and the Django API at `127.0.0.1:8032`; follow the API repository's migration and content import documentation. Create a synthetic administrator for the test only. Do not copy production data or enable real email.
 
 ```sh
 npm ci
-npm run dev
+MIVAN_API_URL=http://127.0.0.1:8032 \
+MIVAN_QA_PREVIEW=1 \
+NEXT_PUBLIC_SITE_URL=http://127.0.0.1:3032 \
+npm run dev -- --hostname 127.0.0.1 --port 3032
 ```
 
-Open [English](http://localhost:3000/en/), [Arabic](http://localhost:3000/ar/) or [Studio](http://localhost:3000/dashboard/). Choose a role in Studio. Use sample data only. Clear browser storage to reset. Do not enter real inquiries. The local adapter stores data on this device. Uploads are limited to 1.5 MB per file and the browser storage quota applies.
+Open `/en/`, `/ar/`, `/fr/`, `/ru/` and `/dashboard/`. Studio uses real Django session and CSRF cookies with server-enforced permissions. The preview disallows indexing. Only published API content is rendered publicly; the original supplied site content is the explicit fallback during CMS setup or temporary API unavailability. Unverified specifications, legal text, certificates and contacts must not be invented.
 
-Run `npm test` and `npm run build`. Run `npm start` for the production preview. Set NEXT_PUBLIC_SITE_URL to the approved HTTPS origin without a trailing slash before building canonical URLs, hreflang, social metadata, robots and sitemap. It defaults to http://localhost:3000.
+```sh
+npm test
+npm run build
+```
 
-## Routes and hosting
+## Production VPS (Ubuntu / Nginx)
 
-The previous package targeted a static subdirectory. This revision uses Next.js serving pre-rendered pages at /en/ and /ar/ with /dashboard/ as a separate root layout. The root redirects temporarily to /en/. Legacy /next-preview/* paths redirect permanently to the matching root paths. A static-only host would need export configuration and equivalent host redirects. Do not replace an existing Cloudflare deployment with this source archive.
+The production website uses the dedicated VPS, not a free QA deployment. Set the following in the **frontend service environment and at build time** (keep the server-only API URL private):
 
-## Editing and integration
+```dotenv
+MIVAN_API_URL=https://api.mivan.om
+MIVAN_SITE_URL=https://www.mivan.om
+NEXT_PUBLIC_SITE_URL=https://www.mivan.om
+```
 
-- app/data.js, app/articles.js and public/media contain the localized source records and supplied assets. Public content is generated at build time. Some display strings remain in JSX.
-- app/interactions.jsx manages dialog navigation, video visibility and product views.
-- app/api.js and app/api.d.ts define the local mock and client interface. Dashboard edits do not publish to the pre-rendered website. The development role picker only simulates access. Production disables the dashboard.
-- docs/API-CONTRACT.md and docs/openapi.yaml describe the future DRF implementation. No Django code, real login, mail transport or production uploads are included.
-- Confirm translations, claims, specifications, certificates, PDF catalogs, official contacts and approved policies before launch. The legal pages only describe preview behavior.
+Unset `MIVAN_QA_PREVIEW` in production. Keep the existing Next process on loopback behind the HTTPS Nginx reverse proxy. The Django production environment must use the real API host over TLS, PostgreSQL, Redis and the configured upload scanner. Its trusted frontend CSRF origin must include `https://www.mivan.om`; add the apex origin only if the production site deliberately serves it rather than redirecting to www. Never set wildcard allowed hosts or CORS.
+
+Before switching traffic, verify:
+
+- `https://api.mivan.om/healthz/` returns healthy, and DNS and both HTTPS certificates are correct.
+- Run the Django additive migrations and validated content importer; preserve existing editorial records. Review and publish legitimate records via the Studio. Real media must pass the backend's verification/scanning workflow.
+- Build the four-language frontend with the correct canonical HTTPS origin, then restart its existing service. Confirm all locales, API content, authenticated Studio, uploads, contact submission, sitemap, hreflang, and unpublished-content isolation.
+- Do not point production at the Render/QA database or seed fictitious factory/financial/legal information.
+
+The same-origin proxy forwards only the allowlisted Django v1 endpoints. The API remains authoritative for all actual content mutations and authentication.

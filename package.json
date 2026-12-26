@@ -7,7 +7,7 @@
     "build": "next build",
     "dev": "next dev",
     "start": "next start",
-    "test": "node --test test.mjs"
+    "test": "node --test test.mjs dashboard-translations.test.mjs"
   },
   "keywords": [],
   "author": "",

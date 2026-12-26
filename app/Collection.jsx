@@ -1,4 +1,4 @@
-import { families, labels, choose, products, media, productURL, url } from "./data";
+import { families, labels, choose, products, media, productImage, productURL, url } from "./data";
 import { copy, familyImage, taste } from "./editorial";
 import { CollectionSlider } from "./CollectionSlider";
 
@@ -6,10 +6,11 @@ import { CollectionSlider } from "./CollectionSlider";
  * Brand-owned photography with a repeated, magazine-style overlapping
  * composition. The link wraps both picture and copy for a single focus stop.
  */
-export function RefinedRangeLinks({ l }) {
+export function RefinedRangeLinks({ l, site }) {
+  const groups = site?.families || families, L = site?.labels?.[l] || labels[l];
   return (
     <div className="refined-range-links">
-      {Object.entries(families).map(([group, family]) => (
+      {Object.entries(groups).map(([group, family]) => (
         <a
           className="refined-range-row"
           key={group}
@@ -17,13 +18,13 @@ export function RefinedRangeLinks({ l }) {
           data-family={group}
         >
           <figure className="refined-range-image">
-            <img src={media(familyImage(group))} alt="" loading="lazy" />
+            {(site?.categoryImages?.[group] || (families[group] && media(familyImage(group)))) && <img src={site?.categoryImages?.[group] || media(familyImage(group))} alt="" loading="lazy" />}
           </figure>
           <div className="refined-range-panel">
             <p className="eyebrow">MIVAN</p>
             <h2>{family[l]}</h2>
-            <p className="refined-range-description">{copy[group][l]}</p>
-            <span className="text-link">{labels[l].explore}</span>
+            <p className="refined-range-description">{site?.categoryDescriptions?.[group]?.[l] || copy[group]?.[l] || ""}</p>
+            <span className="text-link">{L.explore}</span>
           </div>
         </a>
       ))}
@@ -31,19 +32,20 @@ export function RefinedRangeLinks({ l }) {
   );
 }
 
-export function CompleteCollection({ l, exclude, title }) {
-  const featured = products.filter(
+export function CompleteCollection({ l, exclude, title, site }) {
+  const L=site?.labels?.[l] || labels[l];
+  const featured = (site?.products || products).filter(
     (p) => p.slug !== exclude && p.slug !== exclude?.slug,
   );
   return (
     <section className="complete-collection center">
       <p className="eyebrow">MIVAN</p>
       <h2>
-        {title || choose(l, "The complete collection", "مجموعة ميوان الكاملة")}
+        {title || choose(l, "The complete collection", "مجموعة ميوان الكاملة", "La collection complète", "Полная коллекция")}
       </h2>
       <CollectionSlider l={l} items={featured} />
       <a className="button outlined complete-collection-link" href={url(l, "drinks")}>
-        {labels[l].all}
+        {L.all}
       </a>
     </section>
   );
@@ -57,19 +59,22 @@ const editorialPhoto = {
   vitavan: "film-trade.webp",
 };
 
-export function CategoryLifestyle({ l, group }) {
-  const malt = group === "malt";
+export function CategoryLifestyle({ l, group, site }) {
+  const malt = group === "malt", family=site?.families?.[group] || families[group], L=site?.labels?.[l] || labels[l];
+  const supplied=site?.categoryImages?.[group];
+  const image=supplied?.startsWith("/api/v1/media/") ? supplied : (families[group] && media(malt ? "film-story.webp" : "mivan-citrus-editorial.webp")) || supplied;
+  if(!image || !family) return null;
   return (
     <section className="category-lifestyle" data-family={group}>
       <img
-        src={media(malt ? "film-story.webp" : "mivan-citrus-editorial.webp")}
-        alt={families[group][l]}
+        src={image}
+        alt={family[l]}
         loading="lazy"
       />
       <div className="category-lifestyle-copy">
         <p className="eyebrow">MIVAN</p>
-        <h2>{families[group][l]}</h2>
-        <a className="button" href={url(l, "drinks")}>{labels[l].all}</a>
+        <h2>{family[l]}</h2>
+        <a className="button" href={url(l, "drinks")}>{L.all}</a>
       </div>
     </section>
   );
@@ -81,11 +86,14 @@ export function CategoryLifestyle({ l, group }) {
  * identify the selected product without inventing tasting/nutrition claims.
  */
 export function ProductLifestyle({ l, p }) {
+  const scene=p.details?.[0] || (p.asset && editorialPhoto[p.asset] ? media(editorialPhoto[p.asset]) : null);
+  const detail=p.details?.[1] || (p.asset && editorialPhoto[p.asset] ? media(p.asset === "original" ? "film-collection.webp" : editorialPhoto[p.asset]) : null);
+  if(!scene || !productImage(p)) return null;
   return (
     <section className="product-lifestyle" data-product={p.asset} style={{ "--tone": p.color }}>
       <figure className="lifestyle-picture lifestyle-pack">
         <img
-          src={media("cut-" + p.asset + ".webp")}
+          src={productImage(p)}
           alt={p.n[l]}
           loading="lazy"
         />
@@ -96,21 +104,21 @@ export function ProductLifestyle({ l, p }) {
       </figure>
       <figure className="lifestyle-picture lifestyle-scene">
         <img
-          src={media(editorialPhoto[p.asset])}
-          alt={choose(l, "Mivan beverage collection", "مجموعة مشروبات ميوان")}
+          src={scene}
+          alt={choose(l, "Mivan beverage collection", "مجموعة مشروبات ميوان", "Collection de boissons Mivan", "Коллекция напитков Mivan")}
           loading="lazy"
         />
       </figure>
-      <figure className="lifestyle-picture lifestyle-label">
+      {detail && <figure className="lifestyle-picture lifestyle-label">
         <img
-          src={media(p.asset === "original" ? "film-collection.webp" : editorialPhoto[p.asset])}
-          alt={choose(l, "Packaging detail", "تفاصيل العبوة") + " · " + p.n[l]}
+          src={detail}
+          alt={choose(l, "Packaging detail", "تفاصيل العبوة", "Détail de l’emballage", "Детали упаковки") + " · " + p.n[l]}
           loading="lazy"
         />
-      </figure>
+      </figure>}
       <div className="lifestyle-note" aria-hidden="true">
         <span>MIVAN</span>
-        <span>{taste[p.asset][l]}</span>
+        <span>{(p.taste || taste[p.asset] || p.sub)[l]}</span>
       </div>
     </section>
   );

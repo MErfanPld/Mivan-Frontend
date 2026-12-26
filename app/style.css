@@ -1206,3 +1206,9 @@ footer small {
     transition: none !important;
   }
 }
+
+/* Four-language selector: a compact list rather than overlapping absolute links. */
+.language-options{position:absolute;inset-inline-end:0;top:calc(100% + .35rem);min-width:9rem;display:grid;z-index:20;background:#fff;color:#161616;border:1px solid #d5ccba;box-shadow:0 6px 20px #0001;}
+.language:not([open]) .language-options{display:none;}
+.language-options .nav-lang{position:static;display:block;padding:.6rem .8rem;text-align:start;white-space:nowrap;background:transparent;color:inherit;box-shadow:none;}
+footer .language-options{top:auto;bottom:calc(100% + .35rem);}

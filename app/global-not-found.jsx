@@ -22,7 +22,7 @@ export default function Missing() {
           />
           <h1 className="eyebrow">404</h1>
           <p>
-            Page not found · <span lang="ar">الصفحة غير موجودة</span>
+            Page not found · <span lang="ar">الصفحة غير موجودة</span> · <span lang="fr">Page introuvable</span> · <span lang="ru">Страница не найдена</span>
           </p>
           <div>
             <a className="button" href="/en/">
@@ -30,7 +30,7 @@ export default function Missing() {
             </a>{" "}
             <a className="button" lang="ar" href="/ar/">
               الرئيسية
-            </a>
+            </a>{" "}<a className="button" lang="fr" href="/fr/">Accueil</a>{" "}<a className="button" lang="ru" href="/ru/">Главная</a>
           </div>
         </main>
       </body>

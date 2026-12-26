@@ -42,6 +42,44 @@ export const articles = [
         ],
       ],
     },
+    fr: {
+      "topic": "Guide des boissons",
+      "title": "Malt ou pétillant ? Guide de la gamme Mivan",
+      "intro": "Commencez par la saveur que vous recherchez, du caractère céréalier d’Original Malt aux notes d’agrumes de Limona.",
+      "sections": [
+        [
+          "Original Malt",
+          "Mivan Original Malt est une boisson maltée sans alcool. Choisissez-la si vous recherchez des notes de céréales plutôt qu’un profil citronné ou mentholé. La gamme présente deux formats : bouteille et canette."
+        ],
+        [
+          "Saveurs pétillantes",
+          "Limona met le citron à l’honneur. Menta associe la menthe aux agrumes, tandis que Colamo offre une saveur de cola rehaussée d’une touche de citron. VitaVan est la boisson pétillante multivitaminée de la gamme."
+        ],
+        [
+          "Que vérifier sur l’emballage ?",
+          "Les fiches produits présentent chaque saveur et l’emballage illustré. Pour connaître les ingrédients actuels, les informations nutritionnelles et les autres caractéristiques de l’emballage, consultez l’étiquette du produit."
+        ]
+      ]
+    },
+    ru: {
+      "topic": "Гид по напиткам",
+      "title": "Солодовый или газированный? Гид по линейке Mivan",
+      "intro": "Начните с вкуса, который ищете: от зерновых нот Original Malt до цитрусовых нот Limona.",
+      "sections": [
+        [
+          "Original Malt",
+          "Mivan Original Malt — безалкогольный солодовый напиток. Выберите его, если вам ближе зерновой вкус, а не лимонный или мятный. В линейке представлены два формата: бутылка и банка."
+        ],
+        [
+          "Газированные напитки и их вкусы",
+          "В Limona главную роль играет лимон. Menta сочетает мяту и цитрусовые, а Colamo предлагает вкус колы с ноткой лимона. VitaVan — мультивитаминный газированный напиток этой линейки."
+        ],
+        [
+          "Что проверить на упаковке",
+          "На страницах продуктов представлены вкусы и изображения упаковок. Актуальный состав, пищевую ценность и другие сведения об упаковке уточняйте по этикетке продукта."
+        ]
+      ]
+    },
     link: "drinks",
   },
   {
@@ -85,6 +123,44 @@ export const articles = [
           "قد لا تحتاج إلى الثلج إذا كان المشروب بارداً بالفعل. وإذا كنت ستشربه على مهل، استخدم مكعّباً كبيراً يذوب ببطء أكبر من عدّة مكعّبات صغيرة.",
         ],
       ],
+    },
+    fr: {
+      "topic": "Idées de service",
+      "title": "Comment servir les boissons pétillantes",
+      "intro": "Une boisson fraîche, un verre propre et une garniture simple : voilà tout ce qu’il vous faut.",
+      "sections": [
+        [
+          "Rafraîchir avant d’ouvrir",
+          "Placez la bouteille au frais avant de servir. Pour préserver davantage de bulles, versez délicatement la boisson dans un verre propre."
+        ],
+        [
+          "Choisir une seule garniture",
+          "Une fine rondelle de citron accompagne naturellement Limona. Essayez un petit brin de menthe avec Menta, ou servez la boisson seule pour en apprécier la saveur."
+        ],
+        [
+          "Adapter les glaçons au service",
+          "Si la boisson est déjà fraîche, les glaçons ne sont pas forcément nécessaires. Pour une dégustation plus longue, privilégiez un gros glaçon : il fondra plus lentement que plusieurs petits."
+        ]
+      ]
+    },
+    ru: {
+      "topic": "Идеи подачи",
+      "title": "Как подавать газированные напитки",
+      "intro": "Охлаждённый напиток, чистый стакан и простое украшение — вот всё, что вам нужно.",
+      "sections": [
+        [
+          "Охладите перед открытием",
+          "Охладите бутылку перед подачей. Если хотите сохранить больше пузырьков, аккуратно налейте напиток в чистый стакан."
+        ],
+        [
+          "Выберите одно украшение",
+          "Тонкий кружок лимона хорошо сочетается с Limona. Попробуйте добавить к Menta небольшую веточку мяты или подайте напиток без украшений, чтобы оценить его собственный вкус."
+        ],
+        [
+          "Добавляйте лёд по ситуации",
+          "Если напиток уже холодный, лёд может не понадобиться. Если вы собираетесь пить его долго, используйте один крупный кубик: он растает медленнее нескольких маленьких."
+        ]
+      ]
     },
     link: "drinks/sparkling",
   },
@@ -130,6 +206,44 @@ export const articles = [
           "اذكر السوق المقصود وقنوات البيع والكميات التقديرية. واستفسر عن التوفّر الحالي والملصقات والوثائق المطلوبة لذلك السوق.",
         ],
       ],
+    },
+    fr: {
+      "topic": "Commerce",
+      "title": "Les critères à considérer pour choisir une gamme de boissons",
+      "intro": "Pour un distributeur, faire rapidement le point sur les saveurs, les formats d’emballage et les besoins de stockage peut rendre le premier échange plus utile.",
+      "sections": [
+        [
+          "Choisir les saveurs adaptées à votre marché",
+          "Commencez par le canal de vente. Un café, un supermarché et un commerce de proximité peuvent chacun avoir besoin d’une combinaison différente de saveurs familières et originales."
+        ],
+        [
+          "Adapter le conditionnement au canal de vente",
+          "Examinez les emballages présentés dans le catalogue. Pour passer commande, confirmez auprès du fournisseur les formats disponibles, les quantités par carton et la durée de conservation, plutôt que de vous fier à une photo du produit."
+        ],
+        [
+          "Préparer les informations pour votre demande",
+          "Indiquez le marché de destination, les canaux de vente envisagés et les volumes estimés. Renseignez-vous sur la disponibilité actuelle, l’étiquetage et les documents requis pour ce marché."
+        ]
+      ]
+    },
+    ru: {
+      "topic": "Торговля",
+      "title": "Что учитывать при выборе ассортимента напитков",
+      "intro": "Дистрибьюторам полезно заранее оценить вкусы, форматы упаковки и потребности в хранении — это сделает первый разговор с поставщиком более предметным.",
+      "sections": [
+        [
+          "Выбирайте вкусы для своего рынка",
+          "Начните с канала продаж. Кафе, супермаркету и магазину у дома может потребоваться разное сочетание привычных и оригинальных вкусов."
+        ],
+        [
+          "Подбирайте упаковку под канал продаж",
+          "Изучите упаковки, представленные в каталоге. При заказе уточняйте у поставщика доступные форматы, количество единиц в коробке и срок годности, а не полагайтесь только на фотографию продукта."
+        ],
+        [
+          "Подготовьте сведения для запроса",
+          "Сообщите рынок назначения, предполагаемые каналы продаж и примерные объёмы. Уточните актуальное наличие, особенности маркировки и документацию, необходимую для этого рынка."
+        ]
+      ]
     },
     link: "trade",
   },

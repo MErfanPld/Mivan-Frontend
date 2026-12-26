@@ -18,21 +18,26 @@ import {
   families,
   products,
   productURL,
+  productImage,
   choose,
   labels,
   routes,
 } from "../../data";
 import { articles } from "../../articles";
-export const dynamicParams = false;
+import { getPublicSite, pageContent, pageSeo } from "../../public-content";
+import { PublishedBlocks, VerifiedDocuments, ProductSpecifications } from "../../PublicBlocks";
+// Published paths and their content are resolved at request time.
+export const dynamic = "force-dynamic";
+export const dynamicParams = true;
 export function generateStaticParams() {
-  return ["en", "ar"].flatMap((lang) =>
+  return ["en", "ar", "fr", "ru"].flatMap((lang) =>
     routes.map((p) => ({ lang, paths: p ? p.split("/") : [] })),
   );
 }
 const m = media;
 const pick = choose;
-function buttons(l) {
-  const L = labels[l];
+function buttons(l,site) {
+  const L = site?.labels?.[l] || labels[l];
   return [
     ["drinks", L.drinks],
     ["story", L.story],
@@ -41,7 +46,8 @@ function buttons(l) {
     ["contact", L.contact],
   ];
 }
-function titleFor(l, r) {
+function titleFor(l, r, site) {
+  if(site?.pageRecords[r] || site?.products.some(p=>"drinks/"+p.group+"/"+p.slug===r) || site?.articles.some(a=>"articles/"+a.slug===r) || (r.startsWith("drinks/") && site?.families[r.replace(/^drinks\//,"")])) return site.titleFor(r)[l];
   if (pages[r]) return pages[r].title[l];
   const article = articles.find((a) => r === "articles/" + a.slug);
   if (article) return article[l].title;
@@ -52,11 +58,11 @@ function titleFor(l, r) {
       ...buttons(l),
       ...more(l),
       ["", "Mivan"],
-      ["production", pick(l, "Production", "الإنتاج")],
-      ["privacy", pick(l, "Privacy", "الخصوصية")],
-      ["terms", pick(l, "Terms", "الشروط")],
-      ["cookies", pick(l, "Cookies", "ملفات تعريف الارتباط")],
-      ["sitemap", pick(l, "Sitemap", "خريطة الموقع")],
+      ["production", pick(l, "Production", "الإنتاج", "Production", "Производство")],
+      ["privacy", pick(l, "Privacy", "الخصوصية", "Confidentialité", "Конфиденциальность")],
+      ["terms", pick(l, "Terms", "الشروط", "Conditions", "Условия")],
+      ["cookies", pick(l, "Cookies", "ملفات تعريف الارتباط", "Cookies", "Файлы cookie")],
+      ["sitemap", pick(l, "Sitemap", "خريطة الموقع", "Plan du site", "Карта сайта")],
     ])[r] ??
     families[r.split("/").pop()]?.[l] ??
     "Mivan"
@@ -64,39 +70,23 @@ function titleFor(l, r) {
 }
 export async function generateMetadata({ params }) {
   const { lang, paths } = await params;
-  const r = (paths || []).join("/"),
-    title = titleFor(lang, r) + " | Golden Wave",
-    canonical = origin + url(lang, r),
-    a = articles.find((x) => r === "articles/" + x.slug),
-    p = products.find((x) => r === "drinks/" + x.group + "/" + x.slug),
-    description =
-      a?.[lang].intro ||
-      p?.desc[lang] ||
-      information(lang, r)?.[2] ||
-      title + " · " + brand[lang];
+  if (!["en","ar","fr","ru"].includes(lang)) return {};
+  const r = (paths || []).join("/");
+  const site=await getPublicSite();
+  if(!site.routes.includes(r)) return {};
+  const seo=pageSeo(site,r,lang), current=pageContent(site,r,lang);
+  const title = seo.title || titleFor(lang,r,site) + " | Golden Wave";
+  const canonical = origin + url(lang, seo.canonical);
+  const a=site.articles.find(x=>r==="articles/"+x.slug);
+  const p=site.products.find(x=>r==="drinks/"+x.group+"/"+x.slug);
+  const description=r==="trade/thank-you" ? copy.inbox[lang] :
+    seo.description || current.body || a?.[lang].intro || p?.desc[lang] || information(lang,r)?.[2] || title+" · "+site.brand[lang];
+  const image=seo.image || current.image || a?.image || productImage(p) || m("mivan-original-editorial.webp");
   return {
-    ...(r === "trade/thank-you" ? { robots: { index: false } } : {}),
-    title,
-    description,
-    alternates: {
-      canonical,
-      languages: { en: origin + url("en", r), ar: origin + url("ar", r) },
-    },
-    openGraph: {
-      title,
-      description,
-      url: canonical,
-      type: a ? "article" : "website",
-      images: [
-        origin +
-          m(
-            a?.image ||
-              (p
-                ? "cut-" + p.asset + ".webp"
-                : "mivan-original-editorial.webp"),
-          ),
-      ],
-    },
+    robots:{index:seo.indexable,follow:seo.follow},
+    title,description,
+    alternates:{canonical,languages:seo.alternates},
+    openGraph:{title,description,url:canonical,type:a?"article":"website",images:image?[origin+image]:[]},
   };
 }
 function FeatureCards({ l }) {
@@ -106,24 +96,21 @@ function FeatureCards({ l }) {
         [
           "story",
           "mivan-original-editorial.webp",
-          pick(l, "The company", "عن الشركة"),
-          pick(
-            l,
-            "Meet the company behind Mivan.",
-            "تعرّف على الشركة التي تقف وراء ميوان.",
-          ),
+          pick(l, "The company", "عن الشركة", "L’entreprise", "О компании"),
+          pick(l,
+            "Meet the company behind Mivan.", "تعرّف على الشركة التي تقف وراء ميوان.", "Découvrez l’entreprise à l’origine de Mivan.", "Познакомьтесь с компанией, стоящей за Mivan."),
         ],
         [
           "production",
           "film-trade.webp",
-          pick(l, "Production", "الإنتاج"),
-          pick(l, "From flavour to bottle.", "من النكهة إلى العبوة."),
+          pick(l, "Production", "الإنتاج", "Production", "Производство"),
+          pick(l, "From flavour to bottle.", "من النكهة إلى العبوة.", "De la saveur à la bouteille.", "От вкуса до бутылки."),
         ],
         [
           "drinks",
           "mivan-citrus-editorial.webp",
-          pick(l, "The collection", "مجموعة ميوان"),
-          pick(l, "Find a drink to explore.", "اختر مشروباً لاكتشافه."),
+          pick(l, "The collection", "مجموعة ميوان", "La collection", "Коллекция"),
+          pick(l, "Find a drink to explore.", "اختر مشروباً لاكتشافه.", "Trouvez une boisson à découvrir.", "Найдите напиток, который хотите открыть для себя."),
         ],
       ].map(([dest, image, t, d]) => (
         <a href={url(l, dest)} className="feature" key={dest}>
@@ -137,37 +124,38 @@ function FeatureCards({ l }) {
     </div>
   );
 }
-function Home({ l }) {
+function Home({ l,site }) {
+  const homeFilms=site.films, current=pageContent(site,"",l);
   return (
     <>
       <div className="home-scenes">
         {homeFilms.map((s, i) => (
           <section
             className={"screen screen-" + s.art}
-            key={s.id}
+            key={s.id+"-"+i}
             id={"scene-" + i}
           >
             <Film
               l={l}
-              src={m("film-" + s.art + ".mp4")}
-              mobile={m("film-" + s.art + "-mobile.mp4")}
-              mobilePoster={m("film-" + s.art + "-mobile.webp")}
-              poster={m("film-" + s.art + ".webp")}
+              src={s.src}
+              mobile={s.mobile}
+              mobilePoster={s.mobilePoster}
+              poster={i===0 && current.image ? current.image : s.poster}
               eager={i === 0}
             />
-            <nav className="scene-nav" aria-label={pick(l, "Home sections", "أقسام الرئيسية")}>
+            <nav className="scene-nav" aria-label={pick(l, "Home sections", "أقسام الرئيسية", "Sections de l’accueil", "Разделы главной страницы")}>
               {homeFilms.map((f, n) => (
                 <a
                   href={"#scene-" + n}
                   aria-label={f[l][0]}
-                  key={f.id}
+                  key={f.id+"-"+n}
                   aria-current={n === i ? "step" : undefined}
                 />
               ))}
             </nav>
             <div className="screen-copy">
               <p className="eyebrow">{s[l][0]}</p>
-              {i === 0 ? <h1>{s[l][1]}</h1> : <h2>{s[l][1]}</h2>}
+              {i === 0 ? <h1>{site.banners[""]?.[0]?.heading?.[l] || s[l][1]}</h1> : <h2>{s[l][1]}</h2>}
               <a className="button filled" href={url(l, s.id)}>
                 {s[l][2]}
               </a>
@@ -176,56 +164,58 @@ function Home({ l }) {
         ))}
       </div>
       <section className="section center" id="explore">
-        <h2 className="eyebrow">{labels[l].other}</h2>
+        <h2 className="eyebrow">{site.labels[l].other}</h2>
         <FeatureCards l={l} />
       </section>
     </>
   );
 }
-function Products({ l, group }) {
-  if (group) return <Range l={l} group={group} />;
+function Products({ l, group,site }) {
+  const L=site.labels[l], current=pageContent(site,"drinks",l);
+  if (group) return <Range l={l} group={group} site={site} />;
   return (
     <>
       <Banner
         l={l}
-        image={familyImage("sparkling")}
+        image={current.image || familyImage("sparkling")}
         kind="catalog-cover"
-        tag={labels[l].drinks}
-        title={pick(l, "The Mivan collection", "مجموعة ميوان")}
+        tag={L.drinks}
+        title={current.title || pick(l, "The Mivan collection", "مجموعة ميوان", "La collection Mivan", "Коллекция Mivan")}
       />
       <section className="collection">
-        <nav className="chips" aria-label={labels[l].drinks}>
-          {Object.entries(families).map(([k, v]) => (
+        <nav className="chips" aria-label={L.drinks}>
+          {Object.entries(site.families).map(([k, v]) => (
             <a key={k} href={url(l, "drinks/" + k)}>
               {v[l]}
             </a>
           ))}
         </nav>
-        <RefinedRangeLinks l={l} />
+        <RefinedRangeLinks l={l} site={site} />
       </section>
       <section className="section center narrow range-summary">
-        <p>{copy.story[l]}</p>
+        <p>{current.body || copy.story[l]}</p>
       </section>
-      <CompleteCollection l={l} />
+      <CompleteCollection l={l} site={site} />
     </>
   );
 }
-function Product({ l, p }) {
+function Product({ l, p,site,path }) {
+  const current=pageContent(site,path,l), L=site.labels[l];
   return (
     <>
       <section className="product-hero detail-hero" style={{ "--tone": p.color }}>
         <div className="product-lead">
-          <h1>{p.n[l]}</h1>
+          <h1>{current.title || p.n[l]}</h1>
           <a className="eyebrow" href={url(l, "drinks/" + p.group)}>
-            {families[p.group][l]}
+            {site.families[p.group][l]}
           </a>
-          <p className="big-sub">{p.desc[l]}</p>
+          <p className="big-sub">{current.body || p.desc[l]}</p>
         </div>
         <ProductGallery l={l} p={p} />
       </section>
-      <figure className="serve">
+      {(p.asset || p.details?.length) && <figure className="serve">
         <img
-          src={m(
+          src={p.details?.[0] || m(
             p.group === "malt"
               ? "film-story.webp"
               : "mivan-citrus-editorial.webp",
@@ -233,103 +223,86 @@ function Product({ l, p }) {
           alt={p.n[l]}
           loading="lazy"
         />
-      </figure>
+      </figure>}
       <section className="section center narrow" id="flavour">
-        <p className="eyebrow">{pick(l, "Flavour", "النكهة")}</p>
+        <p className="eyebrow">{pick(l, "Flavour", "النكهة", "Saveur", "Вкус")}</p>
         <p>{p.sub[l]}</p>
         <p>{p.desc[l]}</p>
         <span className="taste" style={{ "--tone": p.color }}>
-          {taste[p.asset][l]}
+          {(p.taste || taste[p.asset] || p.sub)[l]}
         </span>
       </section>
       <ProductLifestyle l={l} p={p} />
       <section className="center narrow section">
         <div className="pair-copy">
           <p className="eyebrow">
-            {pick(l, "Serving suggestion", "اقتراح التقديم")}
+            {pick(l, "Serving suggestion", "اقتراح التقديم", "Suggestion de service", "Рекомендация по подаче")}
           </p>
-          <h2>{pick(l, "Enjoy chilled", "يُقدّم بارداً")}</h2>
+          <h2>{pick(l, "Enjoy chilled", "يُقدّم بارداً", "À déguster frais", "Подавайте охлаждённым")}</h2>
           <p>
-            {pick(
-              l,
-              "Serve chilled over ice, or enjoy directly from the pack.",
-              "يُقدّم بارداً مع الثلج أو يُشرب مباشرة من العبوة.",
-            )}
+            {pick(l,
+              "Serve chilled over ice, or enjoy directly from the pack.", "يُقدّم بارداً مع الثلج أو يُشرب مباشرة من العبوة.", "Servez frais sur des glaçons, ou dégustez directement dans l’emballage.", "Подавайте охлаждённым со льдом или пейте прямо из упаковки.")}
           </p>
         </div>
       </section>
       <section className="section center facts" style={{ "--tone": p.color }}>
         <p className="eyebrow">
-          {pick(l, "Product information", "معلومات المنتج")}
+          {pick(l, "Product information", "معلومات المنتج", "Informations produit", "Информация о продукте")}
         </p>
-        <h2>{pick(l, "Pack & nutrition", "العبوة والقيم الغذائية")}</h2>
-        {process.env.NODE_ENV === "development" && (
-          <p>
-            {pick(
-              l,
-              "Pending verification: specifications, ingredients and nutrition.",
-              "بانتظار التحقق من المواصفات والمكونات والقيم الغذائية.",
-            )}
-          </p>
-        )}
-        <table className="product-facts-table" aria-label={pick(l, "Pack and nutrition", "العبوة والقيم الغذائية")}>
+        <h2>{pick(l, "Pack & nutrition", "العبوة والقيم الغذائية", "Conditionnement et nutrition", "Упаковка и пищевая ценность")}</h2>
+        <table className="product-facts-table" aria-label={pick(l, "Pack and nutrition", "العبوة والقيم الغذائية", "Conditionnement et nutrition", "Упаковка и пищевая ценность")}>
           <tbody>
             <tr>
-              <th scope="row">{pick(l, "Format shown", "العبوة المعروضة")}</th>
+              <th scope="row">{pick(l, "Format shown", "العبوة المعروضة", "Format présenté", "Представленный формат")}</th>
               <td>{p.pack[l]}</td>
             </tr>
-            <tr>
-              <th scope="row">{pick(l, "Nutrition and ingredients", "القيم الغذائية والمكونات")}</th>
-              <td>{pick(l, "Refer to the current product packaging.", "يرجى الرجوع إلى ملصق العبوة الحالية.")}</td>
-            </tr>
+            <ProductSpecifications l={l} p={p} />
           </tbody>
         </table>
         <a className="button outlined" href={url(l, "trade")}>
-          {labels[l].trade}
+          {L.trade}
         </a>
       </section>
-      <CompleteCollection l={l} exclude={p.slug} />
+      <CompleteCollection l={l} exclude={p.slug} site={site} />
     </>
   );
 }
-function Info({ l, route }) {
-  if (pages[route]) return <Special l={l} route={route} />;
-  if (route === "contact") return <Contact l={l} />;
+function Info({ l, route,site }) {
+  const current=pageContent(site,route,l), L=site.labels[l];
+  if (pages[route]) return <Special l={l} route={route} site={site} />;
+  if (route === "contact") return <Contact l={l} site={site} />;
   if (["story", "quality", "production", "trade"].includes(route))
     return (
       <>
-        <BrandPage l={l} route={route} />
+        <BrandPage l={l} route={route} site={site} />
         <section className="section center">
-          <h2>{labels[l].other}</h2>
+          <h2>{L.other}</h2>
           <FeatureCards l={l} />
         </section>
       </>
     );
   const x = information(l, route);
+  if(!x) return <section className="utility section center"><h1>{current.title || site.titleFor(route)[l]}</h1>{current.image && <img src={current.image} alt="" style={{maxWidth:"100%",margin:"2rem auto"}}/>}{current.body && <p className="body-copy">{current.body}</p>}{current.cta && current.link!==null && <a className="button" href={url(l,current.link)}>{current.cta}</a>}</section>;
   return (
     <>
       <Banner
         l={l}
         kind="info-cover"
-        image={x[0]}
-        tag={brand[l]}
-        title={x[1]}
+        image={current.image || x[0]}
+        tag={site.brand[l]}
+        title={current.title || x[1]}
       />
       <section className="section center">
-        <p>{x[2]}</p>
+        <p>{current.body || x[2]}</p>
         {route === "gallery" ? (
           <div className="portfolio">
-            {products.map((p) => (
+            {site.products.map((p) => (
               <a
                 key={p.slug}
                 href={productURL(l, p)}
                 style={{ "--tone": p.color }}
               >
-                <img
-                  src={m("cut-" + p.asset + ".webp")}
-                  alt=""
-                  loading="lazy"
-                />
+                {productImage(p) && <img src={productImage(p)} alt="" loading="lazy" />}
                 <span>{p.n[l]}</span>
               </a>
             ))}
@@ -337,15 +310,9 @@ function Info({ l, route }) {
           </div>
         ) : (
           <>
-            <p>
-              {pick(
-                l,
-                "No verified files available yet.",
-                "لا توجد ملفات معتمدة متاحة حالياً.",
-              )}
-            </p>
+            {site.documents.Catalogs.some(doc=>doc.language===l) ? <VerifiedDocuments l={l} items={site.documents.Catalogs}/> : <p>{pick(l,"No verified files available yet.", "لا توجد ملفات معتمدة متاحة حالياً.", "Aucun document vérifié n’est encore disponible.", "Проверенные файлы пока недоступны.")}</p>}
             <a className="button" href={url(l, "drinks")}>
-              {labels[l].all}
+              {L.all}
             </a>
           </>
         )}
@@ -353,28 +320,22 @@ function Info({ l, route }) {
     </>
   );
 }
-function ArticleGrid({ l }) {
+function ArticleGrid({ l,site }) {
   return (
     <div className="article-grid">
-      {articles.map((a) => (
+      {site.articles.map((a) => (
         <a
           className="article-card"
           href={url(l, "articles/" + a.slug)}
           key={a.slug}
         >
-          <img
-            src={m(a.image)}
-            alt=""
-            width="420"
-            height="255"
-            loading="lazy"
-          />
+          {a.image && <img src={m(a.image)} alt="" width="420" height="255" loading="lazy" />}
           <div>
             <p className="eyebrow">{a[l].topic}</p>
             <h3>{a[l].title}</h3>
             <p className="article-intro">{a[l].intro}</p>
             <span className="article-read">
-              {pick(l, "Read article", "اقرأ المقال")}
+              {pick(l, "Read article", "اقرأ المقال", "Lire l’article", "Читать статью")}
             </span>
           </div>
         </a>
@@ -382,23 +343,24 @@ function ArticleGrid({ l }) {
     </div>
   );
 }
-function Journal({ l, article }) {
+function Journal({ l, article,site,path }) {
+  const current=pageContent(site,path,l), L=site.labels[l];
   if (!article)
     return (
       <>
         <section className="cover journal-cover">
-          <img src={m("film-story.webp")} alt="" width="1100" height="620" />
+          <img src={current.image || m("film-story.webp")} alt="" width="1100" height="620" />
           <div className="scrim"></div>
           <div className="cover-copy">
             <p className="eyebrow">MIVAN</p>
-            <h1>{labels[l].articles}</h1>
+            <h1>{current.title || L.articles}</h1>
           </div>
         </section>
         <section className="section">
           <h2 className="center">
-            {pick(l, "The Mivan journal", "مجلة ميوان")}
+            {pick(l, "The Mivan journal", "مجلة ميوان", "Le journal Mivan", "Журнал Mivan")}
           </h2>
-          <ArticleGrid l={l} />
+          <ArticleGrid l={l} site={site} />
         </section>
       </>
     );
@@ -407,15 +369,15 @@ function Journal({ l, article }) {
     <article>
       <header className="section article-header">
         <a className="back" href={url(l, "articles")}>
-          {labels[l].articles}
+          {L.articles}
         </a>
         <p className="eyebrow">{a.topic}</p>
-        <h1>{a.title}</h1>
-        <p className="body-copy">{a.intro}</p>
+        <h1>{current.title || a.title}</h1>
+        <p className="body-copy">{current.body || a.intro}</p>
       </header>
-      <figure className="article-hero">
-        <img src={m(article.image)} alt="" width="1100" height="620" />
-      </figure>
+      {(current.image || article.image) && <figure className="article-hero">
+        <img src={current.image || m(article.image)} alt="" width="1100" height="620" />
+      </figure>}
       <div className="section article-body">
         {a.sections.map(([t, d]) => (
           <section key={t}>
@@ -424,29 +386,30 @@ function Journal({ l, article }) {
           </section>
         ))}
         <a className="button outlined" href={url(l, article.link)}>
-          {article.link === "trade" ? labels[l].trade : labels[l].explore}
+          {article.link === "trade" ? L.trade : L.explore}
         </a>
       </div>
     </article>
   );
 }
-function Utility({ l, route }) {
+function Utility({ l, route,site }) {
+  const current=pageContent(site,route,l), routes=site.routes,L=site.labels[l];
   return (
     <section className={"section utility " + route}>
-      <h1 className="eyebrow">{titleFor(l, route)}</h1>
+      <h1 className="eyebrow">{titleFor(l, route,site)}</h1>
       {route === "sitemap" ? (
-        <nav className="sitemap-tree" aria-label={titleFor(l, route)}>
+        <nav className="sitemap-tree" aria-label={titleFor(l, route,site)}>
           <ul>
             <li><a href={url(l)}>{copy.home[l]}</a></li>
             {routes.filter((r) => r && r !== "sitemap" && !r.includes("/")).map((r) => {
               const children = routes.filter((child) => child.startsWith(r + "/") && child.slice(r.length + 1).split("/").length === 1);
               return <li key={r}>
-                <a href={url(l, r)}>{titleFor(l, r)}</a>
+                <a href={url(l, r)}>{titleFor(l, r,site)}</a>
                 {children.length > 0 && <ul>{children.map((child) => {
                   const nested = routes.filter((k) => k.startsWith(child + "/") && k.slice(child.length + 1).split("/").length === 1);
                   return <li key={child}>
-                    <a href={url(l, child)}>{titleFor(l, child)}</a>
-                    {nested.length > 0 && <ul>{nested.map((k) => <li key={k}><a href={url(l, k)}>{titleFor(l, k)}</a></li>)}</ul>}
+                    <a href={url(l, child)}>{titleFor(l, child,site)}</a>
+                    {nested.length > 0 && <ul>{nested.map((k) => <li key={k}><a href={url(l, k)}>{titleFor(l, k,site)}</a></li>)}</ul>}
                   </li>;
                 })}</ul>}
               </li>;
@@ -455,114 +418,69 @@ function Utility({ l, route }) {
         </nav>
       ) : (
         <>
-          <p>{pick(l, ...notices[route])}</p>
+          <p>{current.body || pick(l, ...notices[route])}</p>
           <h2>{copy[route][l]}</h2>
           <p>{copy[route + "Note"][l]}</p>
-          <h2>{labels[l].contact}</h2>
-          <a href={url(l, "contact")}>{brand[l]}</a>
+          <h2>{L.contact}</h2>
+          <a href={url(l, "contact")}>{site.brand[l]}</a>
         </>
       )}
     </section>
   );
 }
-function Footer({ l, path }) {
+function Footer({ l, path,site }) {
+  const cms=site.menus.footer;
+  const main=buttons(l,site), extras=[...more(l),["experience",copy.experience[l]]], legal=["privacy","terms","cookies","sitemap"];
+  const fromCms=(keys)=>cms.filter(item=>keys.includes(item.path)).map(item=>[item.path,item.title[l]]);
+  const footMain=cms ? fromCms(main.map(x=>x[0])) : main;
+  const footExtra=cms ? cms.filter(item=>!main.some(x=>x[0]===item.path) && !legal.includes(item.path)).map(item=>[item.path,item.title[l]]) : extras;
+  const footLegal=cms ? fromCms(legal) : legal.map(k=>[k,titleFor(l,k,site)]);
   return (
     <footer className="public-footer">
-      <img src={m("mivan-crest.webp")} alt={brand[l]} width="78" height="78" />
-      <a
-        href="#top"
-        className="up"
-        aria-label={pick(l, "Back to top", "إلى الأعلى")}
-      ></a>
+      <img src={site.logo || m("mivan-crest.webp")} alt={site.brand[l]} width="78" height="78" />
+      <a href="#top" className="up" aria-label={pick(l,"Back to top", "إلى الأعلى", "Retour en haut", "Вернуться наверх")}></a>
       <div className="foot-main">
-        {buttons(l).map(([k, v]) => (
-          <a key={k} href={url(l, k)}>
-            {v}
-          </a>
-        ))}
-        <Language l={l} paths={path} footer />
+        {footMain.map(([k,v])=><a key={k} href={url(l,k)}>{v}</a>)}
+        <Language l={l} paths={path} footer localLabels={site.labels}/>
       </div>
-      <div className="foot-extra">
-        {[...more(l), ["experience", copy.experience[l]]].map(([k, v]) => (
-          <a key={k} href={url(l, k)}>
-            {v}
-          </a>
-        ))}
-      </div>
-      <div className="foot-sub">
-        {["privacy", "terms", "cookies", "sitemap"].map((k) => (
-          <a key={k} href={url(l, k)}>
-            {titleFor(l, k)}
-          </a>
-        ))}
-      </div>
-      <small>
-        {brand[l]} · {labels[l].preview}
-      </small>
+      <div className="foot-extra">{footExtra.map(([k,v])=><a key={k} href={url(l,k)}>{v}</a>)}</div>
+      <div className="foot-sub">{footLegal.map(([k,v])=><a key={k} href={url(l,k)}>{v}</a>)}</div>
+      {site.contacts.length>0 && <div className="foot-extra">{site.contacts.map((item,i)=><a key={i} href={item.url}>{item.label[l]}</a>)}</div>}
+      <small>{site.brand[l]}</small>
     </footer>
   );
 }
 export default async function Page({ params }) {
   const { lang: l, paths } = await params;
   const path = (paths || []).join("/");
-  if (!["en", "ar"].includes(l) || !routes.includes(path)) notFound();
-  const p = products.find((x) => path === "drinks/" + x.group + "/" + x.slug);
-  const journal = path === "articles" || path.startsWith("articles/");
-  const article = articles.find((x) => path === "articles/" + x.slug);
-  const utility = ["privacy", "terms", "cookies", "sitemap"].includes(path);
-  let view = !path ? (
-    <Home l={l} />
-  ) : p ? (
-    <Product l={l} p={p} />
-  ) : path.startsWith("drinks") ? (
-    <Products l={l} group={path.split("/")[1]} />
-  ) : journal ? (
-    <Journal l={l} article={article} />
-  ) : utility ? (
-    <Utility l={l} route={path} />
-  ) : (
-    <Info l={l} route={path} />
-  );
-  return (
-    <>
-      <Navigation
-        l={l}
-        paths={path}
-        light={
-          !!p ||
-          utility ||
-          !!article ||
-          [
-            "contact",
-            "drinks/malt",
-            "drinks/sparkling",
-            "trade/export",
-          ].includes(path)
-        }
-      />
-      <main data-route={path || "home"}>
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify({
-              "@context": "https://schema.org",
-              "@type": p
-                ? "Product"
-                : article
-                  ? "Article"
-                  : path
-                    ? "WebPage"
-                    : "Organization",
-              name: path ? titleFor(l, path) : brand[l],
-              headline: article?.[l].title,
-              image: p ? origin + m("cut-" + p.asset + ".webp") : undefined,
-              url: origin + url(l, path),
-            }).replaceAll("<", "\\u003c"),
-          }}
-        />
-        {view}
-      </main>
-      <Footer l={l} path={path} />
-    </>
-  );
+  if (!["en","ar","fr","ru"].includes(l)) notFound();
+  const site = await getPublicSite();
+  if (!site.routes.includes(path)) notFound();
+  const p = site.products.find(x=>path==="drinks/"+x.group+"/"+x.slug);
+  const article = site.articles.find(x=>path==="articles/"+x.slug);
+  const group = path.startsWith("drinks/") && path.split("/").length===2 && site.families[path.split("/")[1]] ? path.split("/")[1] : null;
+  const journal = path==="articles" || !!article;
+  const utility=["privacy","terms","cookies","sitemap"].includes(path);
+  const generic = !routes.includes(path) && !p && !article && !group;
+  let view = !path ? <Home l={l} site={site}/> : p ? <Product l={l} p={p} site={site} path={path}/> :
+    path==="drinks" || group ? <Products l={l} group={group} site={site}/> :
+    journal ? <Journal l={l} article={article} site={site} path={path}/> :
+    utility ? <Utility l={l} route={path} site={site}/> : <Info l={l} route={path} site={site}/>;
+  const seo=pageSeo(site,path,l);
+  const image=productImage(p) || article?.image;
+  return <>
+    <Navigation l={l} paths={path}
+      siteNav={{labels:site.labels,families:site.families,products:site.products.map(({slug,group,n})=>({slug,group,n})),brand:site.brand,logo:site.logo,menu:site.menus.header}}
+      light={!!p || utility || !!article || !!group || generic || ["contact","trade/export"].includes(path)}/>
+    <main data-route={path || "home"} data-api-connected={site.connected ? "true" : "false"} data-content-source={site.livePaths.includes(path) ? "published-api" : "bundled-fallback"}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify({
+        "@context":"https://schema.org","@type":p?"Product":article?"Article":path?"WebPage":"Organization",
+        name:path?titleFor(l,path,site):site.brand[l],headline:article?.[l].title,
+        image:image?origin+image:undefined,url:origin+url(l,seo.canonical),
+      }).replaceAll("<","\\u003c")}}/>
+      {view}
+      {path!=="trade/thank-you" && <PublishedBlocks l={l} site={site} path={path} skipFirst={["story","production","trade","quality","contact","experience","trade/distribution","trade/export","drinks","catalogs","gallery","privacy","terms","cookies"].includes(path) || !!p || !!article || !!group || generic}/>}
+    </main>
+    <Footer l={l} path={path} site={site}/>
+  </>;
 }

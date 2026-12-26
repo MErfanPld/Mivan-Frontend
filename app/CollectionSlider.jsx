@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { choose, media, productURL } from "./data";
+import { choose, productImage, productURL } from "./data";
 
 export function CollectionSlider({ l, items }) {
   const shelf = useRef(null);
@@ -51,7 +51,7 @@ export function CollectionSlider({ l, items }) {
         <button
           type="button"
           className="shelf-control shelf-prev"
-          aria-label={choose(l, "Previous drinks", "المشروبات السابقة")}
+          aria-label={choose(l, "Previous drinks", "المشروبات السابقة", "Boissons précédentes", "Предыдущие напитки")}
           disabled={edges.first}
           onClick={() => move(-1)}
         >
@@ -60,7 +60,7 @@ export function CollectionSlider({ l, items }) {
         <button
           type="button"
           className="shelf-control shelf-next"
-          aria-label={choose(l, "Next drinks", "المشروبات التالية")}
+          aria-label={choose(l, "Next drinks", "المشروبات التالية", "Boissons suivantes", "Следующие напитки")}
           disabled={edges.last}
           onClick={() => move(1)}
         >
@@ -71,7 +71,7 @@ export function CollectionSlider({ l, items }) {
         className="collection-shelf"
         ref={shelf}
         role="region"
-        aria-label={choose(l, "Mivan drinks collection", "مجموعة مشروبات ميوان")}
+        aria-label={choose(l, "Mivan drinks collection", "مجموعة مشروبات ميوان", "Collection de boissons Mivan", "Коллекция напитков Mivan")}
         tabIndex={0}
       >
         {items.map((p) => (
@@ -82,12 +82,12 @@ export function CollectionSlider({ l, items }) {
             style={{ "--tone": p.color }}
           >
             <div className="shelf-picture">
-              <img src={media("cut-" + p.asset + ".webp")} alt={p.n[l]} loading="lazy" />
+              {productImage(p) && <img src={productImage(p)} alt={p.n[l]} loading="lazy" />}
             </div>
             <h3>{p.n[l]}</h3>
             <p>{p.sub[l]}</p>
             <span className="text-link">
-              {choose(l, "Discover", "اكتشف")}
+              {choose(l, "Discover", "اكتشف", "Découvrir", "Узнать больше")}
             </span>
           </a>
         ))}

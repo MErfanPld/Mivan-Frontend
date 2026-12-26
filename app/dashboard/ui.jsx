@@ -41,6 +41,8 @@ import {
   LockKeyhole,
 } from "lucide-react";
 import { languages } from "./locale";
+import { CONTENT_LANGUAGES, translationCoverage } from "./translations";
+import { editorialModule } from "../api";
 export const Locale = createContext(null);
 export const icons = {
   Overview: LayoutDashboard,
@@ -139,69 +141,42 @@ export function Modal({ title, children, close }) {
     </dialog>
   );
 }
-export function Login({ enter, locked, error }) {
-  const { t, lang } = useContext(Locale),
-    Arrow = lang === "en" ? ArrowRight : ArrowLeft;
+export function Login({ enter, loading, busy, error }) {
+  const { t, lang } = useContext(Locale), Arrow = lang === "en" ? ArrowRight : ArrowLeft;
   return (
     <main className="login">
-      <div className="loginImage">
-        <img src="/media/film-collection-mobile.webp" alt="" />
-      </div>
+      <div className="loginImage"><img src="/media/film-collection-mobile.webp" alt="" /></div>
       <section>
         <Switch />
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            enter(e.currentTarget.roleName.value);
-          }}
-        >
+        <form onSubmit={(event) => {
+          event.preventDefault();
+          const fields = new FormData(event.currentTarget);
+          enter(String(fields.get("email") || ""),String(fields.get("password") || ""));
+        }}>
           <Brand />
           <h1>{t("welcome")}</h1>
-          {locked ? (
-            <p>{t("locked")}</p>
-          ) : (
-            <>
-              <label>
-                {t("role")}
-                <select name="roleName">
-                  {["Admin", "Editor", "Viewer"].map((v) => (
-                    <option value={v} key={v}>
-                      {t(v)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button className="primary">
-                {t("enter")}
-                <Arrow />
-              </button>
-              <p className="note">
-                <LockKeyhole />
-                {t("demo")}
-              </p>
-            </>
-          )}
-          {error && <p role="alert">{t(error)}</p>}
+          {loading ? <p role="status">{t("checkingSession")}</p> : <>
+            <label>{t("email")}<input autoComplete="username" type="email" name="email" required maxLength={254} dir="ltr" disabled={busy} /></label>
+            <label>{t("password")}<input autoComplete="current-password" type="password" name="password" required maxLength={1024} disabled={busy} /></label>
+            <button type="submit" className="primary" disabled={busy}>{t(busy?"signingIn":"enter")}<Arrow /></button>
+            <p className="note"><LockKeyhole />{t("secureSignIn")}</p>
+          </>}
+          {error && <p role="alert" className="api-error" dir="auto">{error}</p>}
         </form>
       </section>
     </main>
   );
 }
-export function Preview({ src, mini = false }) {
-  if (!src || !/^\/(?!\/)|^data:(image|video|application\/pdf)/.test(src))
-    return null;
-  if (/\.mp4$|^data:video/.test(src))
+
+export function Preview({ src, mini = false, mime = "", module = "" }) {
+  if (!src || !/^\/(?!\/)|^blob:/.test(src)) return null;
+  if (mime === "video/mp4" || /\.mp4(?:$|\?)/.test(src) || module === "Videos")
     return mini ? <Video /> : <video controls preload="metadata" src={src} />;
-  if (/\.pdf$|^data:application/.test(src))
-    return mini ? (
-      <FileText />
-    ) : (
-      <a download="document.pdf" href={src}>
-        PDF ↓
-      </a>
-    );
+  if (mime === "application/pdf" || /\.pdf(?:$|\?)/.test(src) || ["Catalogs","Certificates"].includes(module))
+    return mini ? <FileText /> : <a href={src} download="document.pdf">PDF ↓</a>;
   return <img src={src} alt="" />;
 }
+
 export function Table({ items, choose, write, compact = false }) {
   const { t, lang } = useContext(Locale),
     isProduct = items[0]?.module === "Products",
@@ -215,8 +190,9 @@ export function Table({ items, choose, write, compact = false }) {
         <span>{t("actions")}</span>
       </div>
       {items.map((x) => {
-        const data = JSON.parse(x.fields),
-          label = lang === "ar" ? x.ar : x.en;
+        let data = {};
+        try { data = JSON.parse(x.fields); } catch {}
+        const label = lang === "ar" ? x.ar : x.en;
         return (
           <button
             key={x.id}
@@ -231,7 +207,7 @@ export function Table({ items, choose, write, compact = false }) {
                 }}
               >
                 {x.asset ? (
-                  <Preview mini src={x.asset} />
+                  <Preview mini src={x.asset} mime={data.mime} module={x.module} />
                 ) : (
                   <Icon name={x.module} />
                 )}
@@ -244,11 +220,13 @@ export function Table({ items, choose, write, compact = false }) {
               </span>
             </span>
             <span className="secondary">
-              {isProduct ? t(data.group || "—") : <bdi>EN · AR</bdi>}
+              {isProduct ? t(data.group || "—") : !editorialModule(x.module) ? <bdi>—</bdi> : <span className="language-badges" dir="ltr">
+                {CONTENT_LANGUAGES.map(l=>{const c=translationCoverage(x)[l];return <bdi key={l} className={c.filled===c.total?"complete":"incomplete"} title={t(l)+": "+c.filled+"/"+c.total}>{l.toUpperCase()}</bdi>})}
+              </span>}
             </span>
             <span>
               <span className={"badge " + x.status}>
-                {t(x.module === "Inquiries" ? "opened" : x.status)}
+                {t(x.module === "Users" ? (data.active ? "active" : "inactive") : x.module === "Roles" ? "active" : x.status)}
               </span>
             </span>
             <span className="action" aria-label={t(write ? "edit" : "view")}>
@@ -260,18 +238,14 @@ export function Table({ items, choose, write, compact = false }) {
     </div>
   );
 }
-export function Overview({ rows, open, choose, write }) {
+export function Overview({ rows, counts = {}, statusCounts = {}, allowed = [], open, choose, write }) {
   const { lang, num, t } = useContext(Locale),
     Arrow = lang === "en" ? ChevronRight : ChevronLeft;
   const records = (k) => rows.filter((x) => x.module === k),
-    published = (xs) => xs.filter((x) => x.status === "published").length;
+    can = (k) => allowed.includes(k);
   const [preview, setPreview] = useState(false);
-  const content = rows.filter(
-    (x) => !["Inquiries", "Users", "Roles", "Settings"].includes(x.module),
-  );
-  const live = published(content),
-    draft = content.length - live;
-  const metric = ["Products", "Pages", "Articles", "Media"];
+  const live = statusCounts.published || 0, draft = statusCounts.draft || 0, total = live + draft;
+  const metric = ["Products", "Pages", "Articles", "Media", "Inquiries"].filter(can).slice(0,4);
   return (
     <>
       <div className="metrics">
@@ -282,14 +256,14 @@ export function Overview({ rows, open, choose, write }) {
             </span>
             <span>
               {t(k)}
-              <b>{num(records(k).length)}</b>
+              <b>{num(counts[k] || 0)}</b>
             </span>
             <Arrow className="edge" />
           </button>
         ))}
       </div>
       <div className="overview">
-        <section className="card products">
+        {can("Products") && <section className="card products">
           <div className="line">
             <h2>{t("productList")}</h2>
             <button className="link" onClick={() => open("Products")}>
@@ -306,9 +280,9 @@ export function Overview({ rows, open, choose, write }) {
           {!records("Products").length && (
             <p className="empty">{t("nothing")}</p>
           )}
-        </section>
+        </section>}
         <div className="rail">
-          <section className="filmCard">
+          {can("Videos") && <section className="filmCard">
             <img src="/media/film-story.webp" alt="" />
             <button
               className="playFilm"
@@ -324,7 +298,7 @@ export function Overview({ rows, open, choose, write }) {
                 <Arrow />
               </button>
             </div>
-          </section>
+          </section>}
           {preview && (
             <Modal title={t("films")} close={() => setPreview(false)}>
               <video
@@ -336,17 +310,17 @@ export function Overview({ rows, open, choose, write }) {
               />
             </Modal>
           )}
-          <section className="card stats">
+          {can("Pages") && <section className="card stats">
             <h2>{t("activity")}</h2>
             <div className="chart">
               <div
                 className="ring"
                 style={{
-                  "--value": (live / (content.length || 1)) * 100 + "%",
+                  "--value": (live / (total || 1)) * 100 + "%",
                 }}
               >
                 <span>
-                  <b>{num(content.length)}</b>
+                  <b>{num(total)}</b>
                   {t("total")}
                 </span>
               </div>
@@ -363,10 +337,10 @@ export function Overview({ rows, open, choose, write }) {
                 ))}
               </div>
             </div>
-          </section>
+          </section>}
         </div>
       </div>
-      <section className="card library">
+      {can("Media") && <section className="card library">
         <div className="line">
           <h2>{t("Media")}</h2>
           <button className="link" onClick={() => open("Media")}>
@@ -377,8 +351,7 @@ export function Overview({ rows, open, choose, write }) {
         <div className="filmstrip">
           {records("Media")
             .filter((x) => x.asset)
-            .slice(-6)
-            .reverse()
+            .slice(0,6)
             .map((x) => (
               <button
                 key={x.id}
@@ -386,18 +359,11 @@ export function Overview({ rows, open, choose, write }) {
                 title={x.en}
                 onClick={() => choose(x)}
               >
-                {/\.mp4$/.test(x.asset) ? (
-                  <>
-                    <img src={x.asset.replace(".mp4", ".webp")} alt={x.en} />
-                    <Play size={20} fill="white" />
-                  </>
-                ) : (
-                  <Preview mini src={x.asset} />
-                )}
+                <Preview mini src={x.asset} mime={JSON.parse(x.fields).mime} module={x.module} />
               </button>
             ))}
         </div>
-      </section>
+      </section>}
     </>
   );
 }
