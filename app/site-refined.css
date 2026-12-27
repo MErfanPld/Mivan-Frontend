@@ -161,3 +161,22 @@ main[data-route^="drinks/"] .facts::before {
   .brand-trade-range .refined-range-row { margin-bottom: 40px; }
   .brand-contact-links > .contact-still-life { height: min(60vw, 300px); }
 }
+
+/* Client-approved About Us editorial hierarchy */
+.company-profile-hero{padding-block:clamp(7rem,15vw,12rem) 4rem;background:#f4efe6;color:#242321}
+.company-profile-hero h1{font-size:clamp(2.6rem,6.6vw,5.8rem);line-height:1.04;margin:1.2rem auto;max-width:1000px;overflow-wrap:anywhere}
+.company-profile-hero p:last-child{max-width:64ch;margin:1.5rem auto;line-height:1.8}
+.company-about-links{display:flex;flex-wrap:wrap;justify-content:center;gap:.8rem 1.8rem;padding:1.65rem 1.25rem;border-bottom:1px solid #d6cec1;background:#fff;color:#2d2b28}
+.company-about-links a{font-size:.92rem;text-decoration:none;padding:.25rem 0;border-bottom:1px solid transparent}
+.company-about-links a[aria-current=page]{border-color:#252321;font-weight:600}
+.company-profile-body{max-width:1120px;margin:0 auto;padding:1rem clamp(1.25rem,5vw,4rem) 5rem}
+.company-profile-block{display:grid;grid-template-columns:6rem minmax(0,1fr);gap:clamp(1rem,4vw,4rem);padding:clamp(2.8rem,6vw,5rem) 0;border-bottom:1px solid #ded9ce}
+.company-profile-block>.eyebrow{font-size:1.2rem;align-self:start;margin-top:.4rem;color:#84735c}
+.company-profile-block h2{font-size:clamp(1.7rem,3.8vw,3rem);line-height:1.2;margin:0 0 1.55rem;overflow-wrap:anywhere}
+.company-profile-block p,.company-profile-block li{font-size:clamp(1rem,1.3vw,1.16rem);line-height:1.9;max-width:76ch;margin:0 0 1.15rem}
+.company-profile-block ul{padding-inline-start:1.35rem}
+.company-profile-block img{max-width:100%;height:auto;margin:0 0 1.5rem}
+.company-story-film{position:relative;aspect-ratio:16/9;overflow:hidden;background:#272727;margin-block:2rem}
+.company-contact-directory{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin-top:1.5rem}
+.company-contact-directory a{padding:1.3rem;border:1px solid #d6cec1;display:grid;gap:.5rem;text-decoration:none;overflow-wrap:anywhere}
+@media(max-width:680px){.company-profile-block{grid-template-columns:1fr;gap:.3rem}.company-profile-block>.eyebrow{font-size:.9rem}.company-contact-directory{grid-template-columns:1fr}.company-about-links{gap:.65rem 1rem}}

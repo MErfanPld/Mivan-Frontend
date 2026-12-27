@@ -1,4 +1,5 @@
 "use client";
+import { companyProfile, aboutPaths } from "./company-profile.js";
 import { copy, taste } from "./editorial";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -57,10 +58,11 @@ export function Navigation({ l, paths, light, siteNav }) {
     [group, setGroup] = useState(""),
     [opened, setOpened] = useState(false);
   const menu = siteNav?.menu;
-  const sectionFor = (path) => path === "drinks" || path.startsWith("drinks/") ? "drinks" : ["story","production","quality","experience","articles","gallery"].includes(path) ? "story" : path === "trade" || path.startsWith("trade/") || path === "catalogs" ? "trade" : path;
-  const sections = menu ? [...new Set(menu.map(link => sectionFor(link.path)))] : ["drinks", "story", "trade", "contact"];
+  const sectionFor = (path) => path === "drinks" || path.startsWith("drinks/") ? "drinks" : aboutPaths.includes(path) ? "story" : ["production","quality","experience","articles","gallery"].includes(path) ? "discover" : path === "trade" || path.startsWith("trade/") || path === "catalogs" ? "trade" : path;
+  const sections = menu ? [...new Set([...menu.map(link => sectionFor(link.path)), "story"])] : ["drinks", "story", "discover", "trade"];
   const allowed = (path) => !menu || menu.some(link => link.path === path);
   const titleOf=(path,fallback)=>menu?.find(link=>link.path===path)?.title?.[l] || fallback;
+  const sectionTitle=(key)=>key==="story"?companyProfile.about[l]:key==="discover"?companyProfile.discover[l]:titleOf(key,L[key]);
 
   function close() {
     if (ref.current?.open) ref.current.close();
@@ -82,9 +84,8 @@ export function Navigation({ l, paths, light, siteNav }) {
 
   const [production, quality, gallery, catalogs] = more(l);
   const defaultLinks =
-    section === "story"
+    section === "discover"
       ? [
-          ["story", L.story],
           production,
           quality,
           ["experience", copy.experience[l]],
@@ -97,9 +98,8 @@ export function Navigation({ l, paths, light, siteNav }) {
           ["trade/export", copy.export[l]],
           quality,
           catalogs,
-          ["contact", L.contact],
         ];
-  const links = menu ? menu.filter(link=>sectionFor(link.path)===section).map(link=>[link.path,link.title[l]]) : defaultLinks;
+  const links = section === "story" ? aboutPaths.map(path=>[path,companyProfile.pages[path].title[l]]) : menu ? menu.filter(link=>sectionFor(link.path)===section).map(link=>[link.path,link.title[l]]) : defaultLinks;
   const mark = (dark, cls) => (
     <a className={cls} href={url(l)}>
       <img
@@ -174,7 +174,7 @@ export function Navigation({ l, paths, light, siteNav }) {
             {mark(true, "panel-mark")}
             <button className="close" onClick={close} aria-label={L.close} />
           </div>
-          <nav className="menu-levels" aria-label={group ? localFamilies[group][l] : section ? titleOf(section,L[section]) : L.menu}>
+          <nav className="menu-levels" aria-label={group ? localFamilies[group][l] : section ? sectionTitle(section) : L.menu}>
             {group ? (
               <div className="group-list active-level" key={group}>
                 <strong>{localFamilies[group][l]}</strong>
@@ -193,7 +193,7 @@ export function Navigation({ l, paths, light, siteNav }) {
               </div>
             ) : section ? (
               <div className="sub-list active-level" key={section}>
-                <strong>{titleOf(section,L[section])}</strong>
+                <strong>{sectionTitle(section)}</strong>
                 {section === "drinks" ? (
                   <>
                     {allowed("drinks") && navLink("drinks",titleOf("drinks",L.all))}
@@ -211,9 +211,9 @@ export function Navigation({ l, paths, light, siteNav }) {
             ) : (
               <div className="main-list active-level" key="main">
                 {sections.map((k) =>
-                  !["drinks","story","trade"].includes(k) ? navLink(k,titleOf(k,L[k] || k)) : (
+                  !["drinks","story","discover","trade"].includes(k) ? navLink(k,titleOf(k,L[k] || k)) : (
                     <button key={k} data-level-key={k} onClick={() => change(k)}>
-                      {titleOf(k,L[k])}
+                      {sectionTitle(k)}
                       <i aria-hidden="true" />
                     </button>
                   ),

@@ -1,3 +1,5 @@
+import { CompanyProfile } from "../../CompanyProfile";
+import { companyProfile } from "../../company-profile";
 import {
   BrandPage,
   Contact,
@@ -47,6 +49,7 @@ function buttons(l,site) {
   ];
 }
 function titleFor(l, r, site) {
+  if (companyProfile.pages[r] && !site.pageRecords[r])return companyProfile.pages[r].title[l];
   if(site?.pageRecords[r] || site?.products.some(p=>"drinks/"+p.group+"/"+p.slug===r) || site?.articles.some(a=>"articles/"+a.slug===r) || (r.startsWith("drinks/") && site?.families[r.replace(/^drinks\//,"")])) return site.titleFor(r)[l];
   if (pages[r]) return pages[r].title[l];
   const article = articles.find((a) => r === "articles/" + a.slug);
@@ -269,6 +272,7 @@ function Product({ l, p,site,path }) {
 }
 function Info({ l, route,site }) {
   const current=pageContent(site,route,l), L=site.labels[l];
+  if (companyProfile.pages[route]) return <CompanyProfile l={l} path={route} site={site}/>;
   if (pages[route]) return <Special l={l} route={route} site={site} />;
   if (route === "contact") return <Contact l={l} site={site} />;
   if (["story", "quality", "production", "trade"].includes(route))
@@ -434,6 +438,7 @@ function Footer({ l, path,site }) {
   const fromCms=(keys)=>cms.filter(item=>keys.includes(item.path)).map(item=>[item.path,item.title[l]]);
   const footMain=cms ? fromCms(main.map(x=>x[0])) : main;
   const footExtra=cms ? cms.filter(item=>!main.some(x=>x[0]===item.path) && !legal.includes(item.path)).map(item=>[item.path,item.title[l]]) : extras;
+  for(const path of ["company-profile","careers","business-partnerships"]) if(!footExtra.some(x=>x[0]===path))footExtra.push([path,companyProfile.pages[path].title[l]]);
   const footLegal=cms ? fromCms(legal) : legal.map(k=>[k,titleFor(l,k,site)]);
   return (
     <footer className="public-footer">
@@ -471,7 +476,7 @@ export default async function Page({ params }) {
   return <>
     <Navigation l={l} paths={path}
       siteNav={{labels:site.labels,families:site.families,products:site.products.map(({slug,group,n})=>({slug,group,n})),brand:site.brand,logo:site.logo,menu:site.menus.header}}
-      light={!!p || utility || !!article || !!group || generic || ["contact","trade/export"].includes(path)}/>
+      light={!!p || utility || !!article || !!group || generic || (path!=="story" && !!companyProfile.pages[path]) || ["contact","trade/export"].includes(path)}/>
     <main data-route={path || "home"} data-api-connected={site.connected ? "true" : "false"} data-content-source={site.livePaths.includes(path) ? "published-api" : "bundled-fallback"}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify({
         "@context":"https://schema.org","@type":p?"Product":article?"Article":path?"WebPage":"Organization",
@@ -479,7 +484,7 @@ export default async function Page({ params }) {
         image:image?origin+image:undefined,url:origin+url(l,seo.canonical),
       }).replaceAll("<","\\u003c")}}/>
       {view}
-      {path!=="trade/thank-you" && <PublishedBlocks l={l} site={site} path={path} skipFirst={["story","production","trade","quality","contact","experience","trade/distribution","trade/export","drinks","catalogs","gallery","privacy","terms","cookies"].includes(path) || !!p || !!article || !!group || generic}/>}
+      {path!=="trade/thank-you" && !companyProfile.pages[path] && <PublishedBlocks l={l} site={site} path={path} skipFirst={["story","production","trade","quality","contact","experience","trade/distribution","trade/export","drinks","catalogs","gallery","privacy","terms","cookies"].includes(path) || !!p || !!article || !!group || generic}/>}
     </main>
     <Footer l={l} path={path} site={site}/>
   </>;

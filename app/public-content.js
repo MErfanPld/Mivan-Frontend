@@ -4,6 +4,7 @@
  * The bundled editorial content is the approved fallback, never CMS drafts.
  */
 import { cache } from "react";
+import { companyProfile } from "./company-profile.js";
 import { brand, labels, families, products, homeFilms, routes, media, origin, url, information, notices, more } from "./data.js";
 import { articles } from "./articles.js";
 import { copy, taste, familyImage, pages as bundledPages } from "./editorial.js";
@@ -43,6 +44,7 @@ const translatedField = (v,fallback,l) => {
 const bundledProduct = path=>products.find(p=>path==="drinks/"+p.group+"/"+p.slug);
 const bundledArticle = path=>articles.find(a=>path==="articles/"+a.slug);
 function bundledTitle(path) {
+  if(companyProfile.pages[path])return companyProfile.pages[path].title;
   if(!routes.includes(path))return null;
   const product=bundledProduct(path),article=bundledArticle(path),family=families[path.replace(/^drinks\//,"")];
   if(product)return product.n;
@@ -229,7 +231,7 @@ export function projectPublicSite(records = [], manifest = null, connected = fal
     // detached Section remains published in the API but is not rendered here.
     const rows = Array.isArray(page.fields.sections) ? page.fields.sections.map(id=>byId.get(id)).filter(Boolean) : published;
     return [path, rows.map(r => ({
-      id:r.id, position:position(r), heading:pair(r.fields.heading,rowName(r,bundledHeading(path,position(r)||1))), body:currentBody(path,r.fields.body,bundledBody(path,position(r)||1)),
+      id:r.id, type:r.fields.blockType || r.fields.type, position:position(r), heading:pair(r.fields.heading,rowName(r,bundledHeading(path,position(r)||1))), body:currentBody(path,r.fields.body,bundledBody(path,position(r)||1)),
       image:mediaOf(r,"image/"), cta:r.fields.cta ? pair(r.fields.cta,bundledCTA(path,position(r)||1)) : null, link:href(r.fields.ctaPath ?? r.fields.link),
     }))];
   }));
@@ -367,7 +369,9 @@ export function pageSeo(site,path,l) {
   const manifestTitle=(l==="en"||l==="ar"||genuine(f.title,l)||genuine(row,l)||genuine(page?.fields.heading,l)||genuine(page,l))?str(manifest?.languages?.[l]?.title):null;
   const title=manifestTitle || (row ? pair(f.title,rowName(row,bundledTitle(path)))?.[l] : null) || (page ? pair(page.fields.heading,rowName(page,bundledTitle(path)))?.[l] : null) || null;
   const manifestDescription=(l==="en"||l==="ar"||genuine(f.description,l))?str(manifest?.languages?.[l]?.description):null;
-  const description=currentNotice(path,l,manifestDescription || (row ? pair(f.description,bundledBody(path))?.[l] : null) || null);
+  const client=companyProfile.pages[path];
+  const imported=!client || !!page || !!row;
+  const description=currentNotice(path,l,(imported ? manifestDescription || (row ? pair(f.description,bundledBody(path))?.[l] : null) : null) || client?.description?.[l] || null);
   let image=site.mediaFor(f.socialImage) || site.mediaFor(row?.asset);
   if (!image) {
     try {image=site.mediaFor(new URL(manifest?.languages?.[l]?.socialImage).pathname);} catch {}
@@ -376,7 +380,7 @@ export function pageSeo(site,path,l) {
   const indexable=!preview && site.translationReady(path,l) && (routes.includes(path) || !!page) && path!=="trade/thank-you" && page?.fields.indexable!==false && f.indexable!==false && f.robots?.index!==false && manifest?.indexable!==false && canonical===path;
   const follow=!preview && f.robots?.follow!==false && manifest?.robots?.follow!==false;
   const modified=manifest?.lastModified || row?.updatedAt || page?.updatedAt;
-  return {title,description,image,canonical,indexable,follow,lastModified:typeof modified==="string" && !Number.isNaN(Date.parse(modified)) ? modified : null,
+  return {title:!imported ? client.title[l]+" | MIVAN" : title,description,image,canonical,indexable,follow,lastModified:typeof modified==="string" && !Number.isNaN(Date.parse(modified)) ? modified : null,
     explicit:!!page || !!row,
     alternates:{...Object.fromEntries(langs.filter(lang=>site.translationReady(canonical,lang)).map(lang=>[lang,origin+url(lang,canonical)])),"x-default":origin+url("en",canonical)},
   };
