@@ -245,7 +245,7 @@ export function Overview({ rows, counts = {}, statusCounts = {}, allowed = [], o
     can = (k) => allowed.includes(k);
   const [preview, setPreview] = useState(false);
   const live = statusCounts.published || 0, draft = statusCounts.draft || 0, total = live + draft;
-  const metric = ["Products", "Pages", "Articles", "Media", "Inquiries"].filter(can).slice(0,4);
+  const metric = ["CatalogProducts", "Pages", "Articles", "Media", "Inquiries"].filter(can).slice(0,4);
   return (
     <>
       <div className="metrics">
@@ -263,21 +263,21 @@ export function Overview({ rows, counts = {}, statusCounts = {}, allowed = [], o
         ))}
       </div>
       <div className="overview">
-        {can("Products") && <section className="card products">
+        {can("CatalogProducts") && <section className="card products">
           <div className="line">
             <h2>{t("productList")}</h2>
-            <button className="link" onClick={() => open("Products")}>
+            <button className="link" onClick={() => open("CatalogProducts")}>
               {t("seeAll")}
               <Arrow />
             </button>
           </div>
           <Table
-            items={records("Products").slice(0, 5)}
+            items={records("CatalogProducts").slice(0, 5)}
             choose={choose}
             compact
             write={write}
           />
-          {!records("Products").length && (
+          {!records("CatalogProducts").length && (
             <p className="empty">{t("nothing")}</p>
           )}
         </section>}

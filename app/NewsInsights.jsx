@@ -1,3 +1,4 @@
+import SiteLink from "./SiteLink";
 import { newsLabels } from "./news-content";
 import { origin, url } from "./data";
 function formattedDate(value,l){try{return new Intl.DateTimeFormat(l,{year:"numeric",month:"long",day:"numeric",timeZone:"UTC"}).format(new Date(value));}catch{return "";}}
@@ -7,36 +8,36 @@ function Dates({a,l}){
 }
 function Card({a,l,news}){
  const category=news.categories.find(c=>c.slug===a.category);
- return <article className="news-card"><a href={url(l,a.path)}><img src={a.image} alt="" width="420" height="280" loading="lazy"/><div><p className="news-kicker">{category?.labels[l]}</p><h2>{a.content[l].title}</h2><p>{a.summary?.[l]||a.content[l].intro}</p><time dateTime={a.publishedAt}>{formattedDate(a.publishedAt,l)}</time><span className="news-more">{newsLabels[l].read} →</span></div></a></article>;
+ return <article className="news-card"><SiteLink href={url(l,a.path)}><img src={a.image} alt="" width="420" height="280" loading="lazy"/><div><p className="news-kicker">{category?.labels[l]}</p><h2>{a.content[l].title}</h2><p>{a.summary?.[l]||a.content[l].intro}</p><time dateTime={a.publishedAt}>{formattedDate(a.publishedAt,l)}</time><span className="news-more">{newsLabels[l].read} →</span></div></SiteLink></article>;
 }
 function Related({a,l,news,site}){
  const L=newsLabels[l],related=news.articles.filter(x=>a.relatedArticleIds.includes(x.id)&&x.id!==a.id);
  const products=a.relatedProducts.filter(p=>site.routes.includes(p));
  return <>{a.modules.relatedArticles&&related.length>0&&<section className="news-related"><h2>{L.related}</h2><div className="news-list">{related.map(x=><Card key={x.id} a={x} l={l} news={news}/>)}</div></section>}
- {a.modules.relatedProducts&&products.length>0&&<section className="news-related"><h2>{L.products}</h2><ul>{products.map(path=><li key={path}><a href={url(l,path)}>{site.titleFor(path)?.[l]||path}</a></li>)}</ul></section>}</>;
+ {a.modules.relatedProducts&&products.length>0&&<section className="news-related"><h2>{L.products}</h2><ul>{products.map(path=><li key={path}><SiteLink href={url(l,path)}>{site.titleFor(path)?.[l]||path}</SiteLink></li>)}</ul></section>}</>;
 }
 function Share({a,l}){
  const href=origin+url(l,a.path), title=a.content[l].title, subject=encodeURIComponent(title), encoded=encodeURIComponent(href);
- return <section className="news-related"><h2>{newsLabels[l].share}</h2><div className="news-share"><a href={"https://www.facebook.com/sharer/sharer.php?u="+encoded} target="_blank" rel="noopener noreferrer">Facebook</a><a href={"https://x.com/intent/tweet?url="+encoded+"&text="+subject} target="_blank" rel="noopener noreferrer">X</a><a href={"mailto:?subject="+subject+"&body="+encoded}>Email</a></div></section>;
+ return <section className="news-related"><h2>{newsLabels[l].share}</h2><div className="news-share"><SiteLink href={"https://www.facebook.com/sharer/sharer.php?u="+encoded} target="_blank" rel="noopener noreferrer">Facebook</SiteLink><SiteLink href={"https://x.com/intent/tweet?url="+encoded+"&text="+subject} target="_blank" rel="noopener noreferrer">X</SiteLink><SiteLink href={"mailto:?subject="+subject+"&body="+encoded}>Email</SiteLink></div></section>;
 }
 export function NewsInsights({l,path,site}){
  const news=site.news,L=newsLabels[l], a=news?.byPath[path],category=news?.categoryAt(path);
  if(!news?.active)return null;
  if(a){
  const article=a.content[l],cat=news.categories.find(c=>c.slug===a.category);
- return <div className="news-page"><nav className="news-crumb" aria-label={L.news}><a href={url(l,"news")}>{L.news}</a>{cat&&<><span> / </span><a href={url(l,"news/category/"+cat.slug)}>{cat.labels[l]}</a></>}</nav>
+ return <div className="news-page"><nav className="news-crumb" aria-label={L.news}><SiteLink href={url(l,"news")}>{L.news}</SiteLink>{cat&&<><span> / </span><SiteLink href={url(l,"news/category/"+cat.slug)}>{cat.labels[l]}</SiteLink></>}</nav>
  <article className="news-article"><header><p className="news-kicker">{cat?.labels[l]}</p><h1>{article.title}</h1><Dates a={a} l={l}/></header>
  <img className="news-hero-image" src={a.image} alt="" width="1000" height="550"/>
  {a.modules.summary&&a.summary?.[l]&&<p className="news-summary">{a.summary[l]}</p>}
  <div className="news-body"><p>{article.intro}</p>{article.sections.map(([head,body],i)=><section key={i}><h2>{head}</h2><p>{body}</p></section>)}</div>
  {a.modules.media&&a.media.length>0&&<div className="news-media">{a.media.map((m,i)=>m.type==="image"?<img key={i} src={m.src} alt="" loading="lazy"/>:<video key={i} src={m.src} controls preload="metadata"/>)}</div>}
- {a.modules.sources&&a.sources.length>0&&<section className="news-related"><h2>{L.sources}</h2><ul>{a.sources.map(s=><li key={s.url}><a href={s.url} target="_blank" rel="noopener noreferrer">{s.label}</a></li>)}</ul></section>}
+ {a.modules.sources&&a.sources.length>0&&<section className="news-related"><h2>{L.sources}</h2><ul>{a.sources.map(s=><li key={s.url}><SiteLink href={s.url} target="_blank" rel="noopener noreferrer">{s.label}</SiteLink></li>)}</ul></section>}
  {a.modules.share&&<Share a={a} l={l}/>}
  </article><Related a={a} l={l} site={site} news={news}/></div>;
  }
  const rows=category?news.articles.filter(a=>a.category===category.slug):news.articles;
  return <section className="news-page"><header className="news-header"><p className="news-kicker">MIVAN</p><h1>{category?.labels[l]||L.news}</h1></header>
- <nav className="news-tabs" aria-label={L.news}><a href={url(l,"news")} aria-current={!category?"page":undefined}>{L.all}</a>{news.categories.map(c=><a href={url(l,"news/category/"+c.slug)} aria-current={c.slug===category?.slug?"page":undefined} key={c.slug}>{c.labels[l]}</a>)}</nav>
+ <nav className="news-tabs" aria-label={L.news}><SiteLink href={url(l,"news")} aria-current={!category?"page":undefined}>{L.all}</SiteLink>{news.categories.map(c=><SiteLink href={url(l,"news/category/"+c.slug)} aria-current={c.slug===category?.slug?"page":undefined} key={c.slug}>{c.labels[l]}</SiteLink>)}</nav>
  {rows.length?<div className="news-list">{rows.map(a=><Card a={a} key={a.id} l={l} news={news}/>)}</div>:<p className="news-empty">{L.empty}</p>}</section>;
 }
 const logos={
@@ -48,5 +49,5 @@ const logos={
 };
 export function SocialLinks({l,links=[]}){
  if(!links.length)return null;
- return <div className="social-block"><p>{newsLabels[l].follow}</p><div className="social-icons">{links.map(({platform,url:href})=><a key={platform} href={href} target="_blank" rel="noopener noreferrer" aria-label={platform}><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">{logos[platform]}</svg></a>)}</div></div>;
+ return <div className="social-block"><p>{newsLabels[l].follow}</p><div className="social-icons">{links.map(({platform,url:href})=><SiteLink key={platform} href={href} target="_blank" rel="noopener noreferrer" aria-label={platform}><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">{logos[platform]}</svg></SiteLink>)}</div></div>;
 }

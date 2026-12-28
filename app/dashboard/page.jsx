@@ -288,7 +288,7 @@ export default function Studio() {
       edit(current);mark(true);notify("mediaDraft");
     }
     if(current.module==="Media"&&!current.id)throw new ApiError(400,t("selectFile"));
-    if(current.id&&!dirty&&!file)return current;
+    if(current.id&&!dirty&&!file&&current.status!=="archived")return current;
     const saved=await api.save(current);
     edit(saved);mark(false);
     return saved;
@@ -297,7 +297,7 @@ export default function Studio() {
     if(!row||busy)return;
     if(action==="delete"&&!canWrite(section))return;
     if(action==="save"&&!effectiveWrite)return;
-    if(["publish","unpublish"].includes(action)&&!canPublish(section))return;
+    if(["publish","unpublish"].includes(action)&&(!canPublish(section)||row.status==="archived"))return;
     if(action==="unpublish"&&dirty){warn(t("saveFirst"));return;}
     wait(true);warn("");
     try {
@@ -333,7 +333,7 @@ export default function Studio() {
   if(checking||!session)return <Locale.Provider value={langState}><Login enter={enter} loading={checking} busy={busy} error={error}/></Locale.Provider>;
 
   const field=lang==="ar"?"ar":"en";
-  const statusOptions=isInquiry?["","new","assigned","closed"]:["","draft","published"];
+  const statusOptions=isInquiry?["","new","assigned","closed"]:["","draft","published","archived"];
   const sortOptions=isInquiry?["recent","ascending"]:["recent","ascending","descending"];
   const isRoleLocked=builtInRole;
   return <Locale.Provider value={langState}>
@@ -408,7 +408,7 @@ export default function Studio() {
                         roles={roles} accounts={accounts} grants={grants} references={references} contentLang={!operational?contentLang:undefined}/>
                     </fieldset>
                   </section>}
-                  {row?.id&&["Articles","Settings"].includes(section)&&<EditorialControls {...{row,section,session,dirty,contentLang,references,media}} onRefresh={async()=>{const fresh=await api.get(row.id,row.module);edit(fresh);mark(false);setRevision(x=>x+1);}}/>}
+                  {row?.id&&row.status!=="archived"&&["Articles","Settings"].includes(section)&&<EditorialControls {...{row,section,session,dirty,contentLang,references,media}} onRefresh={async()=>{const fresh=await api.get(row.id,row.module);edit(fresh);mark(false);setRevision(x=>x+1);}}/>}
                   {section==="Users"&&!row.id&&<p className="note">{t("provisionPassword")}</p>}
                   {isRoleLocked&&<p className="note">{t("builtinRole")}</p>}
                 </div>
@@ -419,11 +419,11 @@ export default function Studio() {
                       {["new","assigned","closed"].map(s=><option key={s} value={s}>{t(s)}</option>)}
                     </select>:!accountModule(section)&&<span className={"badge "+row.status}>{t(row.status)}</span>}
                     {accountModule(section)&&<p className="note">{t("operationalRecord")}</p>}
-                    {effectiveWrite&&<button type="submit" className="primary save"><Check/>{t(editorialModule(section)?"saveDraft":"save")}</button>}
-                    {canPublish(section)&&(row.id||effectiveWrite)&&<button type="button" className="primary publish-action" onClick={()=>show("publish")} disabled={busy}>{t("publish")}</button>}
-                    {canPublish(section)&&row.id&&<button type="button" className="secondary-action" onClick={()=>show("unpublish")} disabled={dirty}>{t("unpublish")}</button>}
+                    {effectiveWrite&&<button type="submit" className="primary save"><Check/>{t(row.status==="archived"?"restoreDraft":editorialModule(section)?"saveDraft":"save")}</button>}
+                    {canPublish(section)&&row.status!=="archived"&&(row.id||effectiveWrite)&&<button type="button" className="primary publish-action" onClick={()=>show("publish")} disabled={busy}>{t("publish")}</button>}
+                    {canPublish(section)&&row.id&&row.status!=="archived"&&<button type="button" className="secondary-action" onClick={()=>show("unpublish")} disabled={dirty}>{t("unpublish")}</button>}
                     {canWrite(section)&&row.id&&!isRoleLocked&&<button type="button" className="danger" onClick={()=>show("delete")}><Trash2/>{t("remove")}</button>}
-                    {editorialModule(section)&&<p className="note">{t("publicationNote")}</p>}
+                    {row.status==="archived"&&<p className="note">{t("archiveNote")}</p>}{editorialModule(section)&&<p className="note">{t("publicationNote")}</p>}
                     {editorialModule(section)&&incomplete.length>0&&<p className="translation-warning">{t("incompleteLocales")}: {incomplete.map(t).join(" · ")}</p>}
                     {error&&<p role="alert" className="api-error" dir="auto">{error}</p>}
                   </section>
@@ -454,7 +454,7 @@ export default function Studio() {
               <div className="filters">
                 <label><Search/><input type="search" aria-label={t("search")} placeholder={t("search")} value={q} maxLength={200} onChange={event=>{search(event.target.value);go(0);}}/></label>
                 {!accountModule(section)&&<select aria-label={t("status")} value={status} onChange={event=>{filter(event.target.value);go(0);}}>
-                  {statusOptions.map(s=><option key={s} value={s}>{t(s||"all")}</option>)}
+                  {statusOptions.map(s=><option key={s} value={s}>{t(s||(isInquiry?"all":"activeStatuses"))}</option>)}
                 </select>}
                 <select aria-label={t("sort")} value={sort} onChange={event=>{order(event.target.value);go(0);}}>
                   {sortOptions.map(s=><option key={s} value={s}>{t(s)}</option>)}

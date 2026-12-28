@@ -1,3 +1,4 @@
+import SiteLink from "./SiteLink";
 import { manufacturingLabels, manufacturingPaths } from "./manufacturing-copy.js";
 import { url } from "./data.js";
 import { pageContent } from "./public-content.js";
@@ -20,7 +21,7 @@ export function Manufacturing({ l, path, site }) {
         current.image ? <img className="manufacturing-hero-image" src={current.image} alt="" /> : null}
     </section>
     <nav className="manufacturing-nav" aria-label={local.root}>
-      {manufacturingPaths.map(p=><a href={url(l,p)} key={p} aria-current={p===path?"page":undefined}>{local[p]}</a>)}
+      {manufacturingPaths.map(p=><SiteLink href={url(l,p)} key={p} aria-current={p===path?"page":undefined}>{local[p]}</SiteLink>)}
     </nav>
     <div className="manufacturing-blocks">
       {blocks.length ? blocks.map((s,i)=><section className="manufacturing-block" key={s.id||i}>
@@ -31,7 +32,7 @@ export function Manufacturing({ l, path, site }) {
           {s.body[l].split(/\n\n+/).filter(Boolean).map((text,j)=><p key={j}>{text}</p>)}
         </div>
       </section>) : !certificates.length && <div className="manufacturing-pending section center"><p>{local.pending}</p></div>}
-      {certificates.length>0 && <section className="manufacturing-certificates"><h2>{local[path]}</h2><ul>{certificates.map(c=><li key={c.id}><a href={c.file} rel="noopener noreferrer" target="_blank">{c.title?.[l] || local[path]} (PDF)</a>{c.issuer && <span>{c.issuer}</span>}{c.validUntil && <time dateTime={c.validUntil}>{c.validUntil}</time>}</li>)}</ul></section>}
+      {certificates.length>0 && <section className="manufacturing-certificates"><h2>{local[path]}</h2><ul>{certificates.map(c=><li key={c.id}><SiteLink href={c.file} rel="noopener noreferrer" target="_blank">{c.title?.[l] || local[path]} (PDF)</SiteLink>{c.issuer && <span>{c.issuer}</span>}{c.validUntil && <time dateTime={c.validUntil}>{c.validUntil}</time>}</li>)}</ul></section>}
     </div>
   </div>;
 }

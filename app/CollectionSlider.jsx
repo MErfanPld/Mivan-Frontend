@@ -1,4 +1,5 @@
 "use client";
+import SiteLink from "./SiteLink";
 import { useEffect, useRef, useState } from "react";
 import { choose, productImage, productURL } from "./data";
 
@@ -75,7 +76,7 @@ export function CollectionSlider({ l, items }) {
         tabIndex={0}
       >
         {items.map((p) => (
-          <a
+          <SiteLink
             className="shelf-card"
             href={productURL(l, p)}
             key={p.slug}
@@ -89,7 +90,7 @@ export function CollectionSlider({ l, items }) {
             <span className="text-link">
               {choose(l, "Discover", "اكتشف", "Découvrir", "Узнать больше")}
             </span>
-          </a>
+          </SiteLink>
         ))}
       </div>
     </div>

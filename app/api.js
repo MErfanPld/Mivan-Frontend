@@ -163,7 +163,7 @@ export const api = {
   },
   async overview(allowed, signal) {
     const has = (g) => allowed.includes(g);
-    const metrics = ["Products","Pages","Articles","Media","Videos","Inquiries"].filter(has);
+    const metrics = ["CatalogProducts","Pages","Articles","Media","Videos","Inquiries"].filter(has);
     const sections = await Promise.all(metrics.map(async module => [module,await list(module,{pageSize:6,signal})]));
     const counts = Object.fromEntries(sections.map(([module,result]) => [module,result.count]));
     const rows = sections.flatMap(([,result])=>result.results);

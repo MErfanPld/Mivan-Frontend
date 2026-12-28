@@ -1,4 +1,5 @@
 "use client";
+import SiteLink from "./SiteLink";
 import { companyProfile, aboutPaths } from "./company-profile.js";
 import { copy, taste } from "./editorial";
 import { useEffect, useRef, useState } from "react";
@@ -43,7 +44,7 @@ export function Language({ l, paths, footer = false, localLabels = labels }) {
       </summary>
       <div className="language-options">
         {Object.entries(languages).filter(([lang])=>lang!==l).map(([lang,name])=>
-          <a key={lang} className="nav-lang" href={url(lang,paths)} hrefLang={lang} lang={lang} dir="auto">{name}</a>)}
+          <SiteLink key={lang} className="nav-lang" href={url(lang,paths)} hrefLang={lang} lang={lang} dir="auto">{name}</SiteLink>)}
       </div>
     </details>
   );
@@ -101,19 +102,19 @@ export function Navigation({ l, paths, light, siteNav }) {
         ];
   const links = section === "story" ? aboutPaths.map(path=>[path,companyProfile.pages[path].title[l]]) : menu ? menu.filter(link=>sectionFor(link.path)===section).map(link=>[link.path,link.title[l]]) : defaultLinks;
   const mark = (dark, cls) => (
-    <a className={cls} href={url(l)}>
+    <SiteLink className={cls} href={url(l)}>
       <img
         alt={siteNav?.brand?.[l] || brand[l]}
         src={siteNav?.logo || media(dark ? "mivan-crest.webp" : "mivan-crest-light.webp")}
         width="82"
         height="82"
       />
-    </a>
+    </SiteLink>
   );
   const navLink = (k, title, key = k) => (
-    <a key={key} href={url(l, k)} aria-current={paths === k ? "page" : undefined}>
+    <SiteLink key={key} href={url(l, k)} aria-current={paths === k ? "page" : undefined}>
       {title}
-    </a>
+    </SiteLink>
   );
   return (
     <>
@@ -182,13 +183,13 @@ export function Navigation({ l, paths, light, siteNav }) {
                 {localProducts
                   .filter((p) => p.group === group && allowed("drinks/"+p.group+"/"+p.slug))
                   .map((p) => (
-                    <a
+                    <SiteLink
                       key={p.slug}
                       href={productURL(l, p)}
                       aria-current={paths === "drinks/" + p.group + "/" + p.slug ? "page" : undefined}
                     >
                       {titleOf("drinks/"+p.group+"/"+p.slug,p.n[l])}
-                    </a>
+                    </SiteLink>
                   ))}
               </div>
             ) : section ? (
@@ -447,7 +448,7 @@ export function FlavourFinder({ l, items = products }) {
           </button>
         ))}
       </div>
-      <a
+      <SiteLink
         key={active.slug}
         href={productURL(l, active)}
         style={{ "--tone": active.color }}
@@ -455,7 +456,7 @@ export function FlavourFinder({ l, items = products }) {
         {productImage(active) && <img src={productImage(active)} alt={active.n[l]} />}
         <h3>{active.n[l]}</h3>
         <span className="text-link">{copy.discover[l]}</span>
-      </a>
+      </SiteLink>
     </section>
   );
 }

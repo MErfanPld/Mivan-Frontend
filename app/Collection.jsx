@@ -1,3 +1,4 @@
+import SiteLink from "./SiteLink";
 import { families, labels, choose, products, media, productImage, productURL, url } from "./data";
 import { copy, familyImage, taste } from "./editorial";
 import { CollectionSlider } from "./CollectionSlider";
@@ -11,7 +12,7 @@ export function RefinedRangeLinks({ l, site }) {
   return (
     <div className="refined-range-links">
       {Object.entries(groups).map(([group, family]) => (
-        <a
+        <SiteLink
           className="refined-range-row"
           key={group}
           href={url(l, "drinks/" + group)}
@@ -26,7 +27,7 @@ export function RefinedRangeLinks({ l, site }) {
             <p className="refined-range-description">{site?.categoryDescriptions?.[group]?.[l] || copy[group]?.[l] || ""}</p>
             <span className="text-link">{L.explore}</span>
           </div>
-        </a>
+        </SiteLink>
       ))}
     </div>
   );
@@ -38,8 +39,8 @@ export function CompleteCollection({ l, exclude, title, site }) {
     const approved=site.catalog?.products||[];
     return <section className="complete-collection center">
       <p className="eyebrow">MIVAN</p><h2>{title || choose(l,"Explore Products","استكشف المنتجات","Explorer les produits","Посмотреть продукцию")}</h2>
-      {approved.length>0&&<div className="collection-shelf">{approved.filter(p=>p.id!==exclude).map(p=><a className="shelf-card" key={p.id} href={url(l,p.path)}>{(p.media?.[0]||p.skus?.[0]?.media?.[0])&&<img src={p.media?.[0]||p.skus[0].media[0]} alt="" loading="lazy"/>}<span>{p.name[l]||p.name.en}</span></a>)}</div>}
-      <a className="button outlined complete-collection-link" href={url(l,"products")}>{L.all}</a>
+      {approved.length>0&&<div className="collection-shelf">{approved.filter(p=>p.id!==exclude).map(p=><SiteLink className="shelf-card" key={p.id} href={url(l,p.path)}>{(p.media?.[0]||p.skus?.[0]?.media?.[0])&&<img src={p.media?.[0]||p.skus[0].media[0]} alt="" loading="lazy"/>}<span>{p.name[l]||p.name.en}</span></SiteLink>)}</div>}
+      <SiteLink className="button outlined complete-collection-link" href={url(l,"products")}>{L.all}</SiteLink>
     </section>;
   }
   const featured = (site?.products || products).filter(
@@ -52,9 +53,9 @@ export function CompleteCollection({ l, exclude, title, site }) {
         {title || choose(l, "The complete collection", "مجموعة ميوان الكاملة", "La collection complète", "Полная коллекция")}
       </h2>
       <CollectionSlider l={l} items={featured} />
-      <a className="button outlined complete-collection-link" href={url(l, "drinks")}>
+      <SiteLink className="button outlined complete-collection-link" href={url(l, "drinks")}>
         {L.all}
-      </a>
+      </SiteLink>
     </section>
   );
 }
@@ -82,7 +83,7 @@ export function CategoryLifestyle({ l, group, site }) {
       <div className="category-lifestyle-copy">
         <p className="eyebrow">MIVAN</p>
         <h2>{family[l]}</h2>
-        <a className="button" href={url(l, "drinks")}>{L.all}</a>
+        <SiteLink className="button" href={url(l, "drinks")}>{L.all}</SiteLink>
       </div>
     </section>
   );

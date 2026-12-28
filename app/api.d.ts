@@ -5,7 +5,7 @@ export type Entry = {
   ar: string;
   fr: string;
   ru: string;
-  status: "draft" | "published" | "new" | "assigned" | "closed";
+  status: "draft" | "published" | "archived" | "new" | "assigned" | "closed";
   fields: string;
   asset: string;
   version?: number;

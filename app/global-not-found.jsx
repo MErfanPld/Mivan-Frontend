@@ -1,3 +1,4 @@
+import SiteLink from "./SiteLink";
 export const metadata = { title: "404 | MIVAN", robots: { index: false } };
 import "./style.css";
 export default function Missing() {
@@ -25,12 +26,12 @@ export default function Missing() {
             Page not found · <span lang="ar">الصفحة غير موجودة</span> · <span lang="fr">Page introuvable</span> · <span lang="ru">Страница не найдена</span>
           </p>
           <div>
-            <a className="button" href="/en/">
+            <SiteLink className="button" href="/en/">
               Home
-            </a>{" "}
-            <a className="button" lang="ar" href="/ar/">
+            </SiteLink>{" "}
+            <SiteLink className="button" lang="ar" href="/ar/">
               الرئيسية
-            </a>{" "}<a className="button" lang="fr" href="/fr/">Accueil</a>{" "}<a className="button" lang="ru" href="/ru/">Главная</a>
+            </SiteLink>{" "}<SiteLink className="button" lang="fr" href="/fr/">Accueil</SiteLink>{" "}<SiteLink className="button" lang="ru" href="/ru/">Главная</SiteLink>
           </div>
         </main>
       </body>

@@ -1,3 +1,4 @@
+import SiteLink from "./SiteLink";
 import {
   labels,
   choose,
@@ -68,9 +69,9 @@ export function Range({ l, group, site }) {
       </section>
       <nav className="chips range-tabs" aria-label={family[l]}>
         {items.map((p) => (
-          <a key={p.slug} href={"#" + p.slug}>
+          <SiteLink key={p.slug} href={"#" + p.slug}>
             {p.n[l]}
-          </a>
+          </SiteLink>
         ))}
       </nav>
       {items.map((p) => (
@@ -82,30 +83,30 @@ export function Range({ l, group, site }) {
         >
           <div className="product-lead">
             <h2>
-              <a href={productURL(l, p)}>{p.n[l]}</a>
+              <SiteLink href={productURL(l, p)}>{p.n[l]}</SiteLink>
             </h2>
             <p className="eyebrow">{family[l]}</p>
             <p className="big-sub">{p.desc[l]}</p>
             <span className="taste">{(p.taste || taste[p.asset] || p.sub)[l]}</span>
-            <a className="text-link" href={productURL(l, p)}>
+            <SiteLink className="text-link" href={productURL(l, p)}>
               {copy.discover[l]}
-            </a>
+            </SiteLink>
           </div>
           <ProductGallery l={l} p={p} />
         </section>
       ))}
       <CategoryLifestyle l={l} group={group} site={site}/>
       <div className="section center">
-        <a className="button" href={url(l, "drinks")}>
+        <SiteLink className="button" href={url(l, "drinks")}>
           {L.all}
-        </a>
+        </SiteLink>
       </div>
     </>
   );
 }
 export function RangeLinks({ l }) {
   return Object.entries(families).map(([k, name]) => (
-    <a className="collection-row" key={k} href={url(l, "drinks/" + k)}>
+    <SiteLink className="collection-row" key={k} href={url(l, "drinks/" + k)}>
       <div>
         <h2>{name[l]}</h2>
         <p className="eyebrow">MIVAN</p>
@@ -113,7 +114,7 @@ export function RangeLinks({ l }) {
         <span className="text-link">{labels[l].explore}</span>
       </div>
       <img src={media(familyImage(k))} alt={name[l]} loading="lazy" />
-    </a>
+    </SiteLink>
   ));
 }
 function EditorialPanel({ l, tag, title, body, image, href, action, flip = false }) {
@@ -126,7 +127,7 @@ function EditorialPanel({ l, tag, title, body, image, href, action, flip = false
         <p className="eyebrow">{tag}</p>
         <h2>{title}</h2>
         <p>{body}</p>
-        {href && <a className="button" href={href}>{action || copy.discover[l]}</a>}
+        {href && <SiteLink className="button" href={href}>{action || copy.discover[l]}</SiteLink>}
       </div>
     </section>
   );
@@ -179,7 +180,7 @@ function TradeBrief({ l, exporting = false }) {
           <p>{d}</p>
         </li>)}
       </ol>
-      <a className="button" href="#inquiry">{copy.start[l]}</a>
+      <SiteLink className="button" href="#inquiry">{copy.start[l]}</SiteLink>
     </section>
   );
 }
@@ -191,10 +192,10 @@ function BusinessResources({ l,site }) {
       <div>
         {featurePaths.slice(2).map((route) => {
           const item = information(l, route), current=site? pageContent(site,route,l):{};
-          return <a key={route} href={url(l, route)}>
+          return <SiteLink key={route} href={url(l, route)}>
             <img src={media(route === "quality" ? "label-can.webp" : "film-collection.webp")} alt="" loading="lazy"/>
             <span><h3>{current.title||item[1]}</h3><span className="text-link">{copy.discover[l]}</span></span>
-          </a>;
+          </SiteLink>;
         })}
       </div>
     </section>
@@ -236,7 +237,7 @@ export function Contact({ l, topic = "contact", site }) {
           <p className="eyebrow">{(site?.labels?.[l] || labels[l]).contact}</p>
           <h1>{current.title || copy.contact[l]}</h1>
           <p>{current.body || information(l, "contact")[2]}</p>
-          <a className="button" href="#inquiry">{choose(l, "Your inquiry", "استفساركم", "Votre demande", "Ваш запрос")}</a>
+          <SiteLink className="button" href="#inquiry">{choose(l, "Your inquiry", "استفساركم", "Votre demande", "Ваш запрос")}</SiteLink>
         </div>
       </section>
       <InquiryBand l={l} site={site} route={topic} />
@@ -247,9 +248,9 @@ export function Contact({ l, topic = "contact", site }) {
         </div>
         <h2 className="eyebrow">{choose(l, "For business inquiries", "لاستفسارات الأعمال", "Pour les demandes professionnelles", "Для деловых запросов")}</h2>
         <div className="contact-business-links">
-          {site?.contacts.map((contact,i)=><a key={i} href={contact.url}>{contact.label[l]}</a>)}
-          <a href={url(l, "trade/distribution")}>{copy.distribution[l]} <span aria-hidden="true">→</span></a>
-          <a href={url(l, "trade/export")}>{copy.export[l]} <span aria-hidden="true">→</span></a>
+          {site?.contacts.map((contact,i)=><SiteLink key={i} href={contact.url}>{contact.label[l]}</SiteLink>)}
+          <SiteLink href={url(l, "trade/distribution")}>{copy.distribution[l]} <span aria-hidden="true">→</span></SiteLink>
+          <SiteLink href={url(l, "trade/export")}>{copy.export[l]} <span aria-hidden="true">→</span></SiteLink>
         </div>
       </section>
     </>
@@ -260,17 +261,17 @@ export function Special({ l, route, site }) {
   const original=pages[route], p = {...original, title:{...original.title,[l]:current.title || original.title[l]}, body:{...original.body,[l]:current.body || original.body[l]}, image:current.image || original.image},
     L = site?.labels?.[l] || labels[l],
     ask = (
-      <a className="button" href="#inquiry">
+      <SiteLink className="button" href="#inquiry">
         {copy.start[l]}
-      </a>
+      </SiteLink>
     );
-  if(route==="experience"&&site?.finalMode)return <><Banner l={l} kind="experience" title={p.title[l]} image={p.image} tag="MIVAN"><p>{p.body[l]}</p><a className="button filled" href={url(l,"products")}>{copy.discover[l]}</a></Banner><CompleteCollection l={l} site={site}/></>;
+  if(route==="experience"&&site?.finalMode)return <><Banner l={l} kind="experience" title={p.title[l]} image={p.image} tag="MIVAN"><p>{p.body[l]}</p><SiteLink className="button filled" href={url(l,"products")}>{copy.discover[l]}</SiteLink></Banner><CompleteCollection l={l} site={site}/></>;
   if (route === "experience")
     return (
       <>
         <Banner l={l} kind="experience" title={p.title[l]} image={p.image} tag="MIVAN">
           <p>{p.body[l]}</p>
-          <a className="button filled" href="#flavours">{copy.discover[l]}</a>
+          <SiteLink className="button filled" href="#flavours">{copy.discover[l]}</SiteLink>
         </Banner>
         <section className="section center narrow brand-taste-intro">
           <p className="eyebrow">{choose(l, "Find your favourite", "اختر مشروبك المفضّل", "Trouvez votre préférée", "Найдите любимый напиток")}</p>
@@ -288,9 +289,9 @@ export function Special({ l, route, site }) {
         <section className="receipt center">
           <h1 className="eyebrow">{p.title[l]}</h1>
           <p>{choose(l,"Thank you for your interest in Mivan. To contact Golden Wave use the inquiry form.", "شكراً لاهتمامكم بميوان. للتواصل مع الموج الذهبي، استخدموا نموذج الاستفسار.", "Merci de votre intérêt pour Mivan. Pour contacter Golden Wave, utilisez le formulaire de demande.", "Благодарим за интерес к Mivan. Чтобы связаться с Golden Wave, воспользуйтесь формой запроса.")}</p>
-          <a className="text-link" href={url(l,"contact")}>
+          <SiteLink className="text-link" href={url(l,"contact")}>
             {L.contact}
-          </a>
+          </SiteLink>
         </section>
       </>
     );
@@ -369,7 +370,7 @@ export function BrandPage({ l, route, site }) {
             <h2>{second?.heading?.[l] || choose(l, "Explore the Mivan range", "اكتشف مجموعة ميوان", "Découvrez la gamme Mivan", "Изучите ассортимент Mivan")}</h2>
             <p className="trade-range-summary">{second?.body?.[l] || copy.story[l]}</p>
             {second?.image && <img src={media(second.image)} alt="" loading="lazy" style={{width:"100%",maxHeight:560,objectFit:"contain"}}/>}
-            {second?.cta?.[l] && second.link!==null && <a className="button outlined" href={linkFor(second,"drinks")}>{second.cta[l]}</a>}
+            {second?.cta?.[l] && second.link!==null && <SiteLink className="button outlined" href={linkFor(second,"drinks")}>{second.cta[l]}</SiteLink>}
             <RefinedRangeLinks l={l} site={site} />
           </section>
           <BusinessResources l={l} site={site}/>
@@ -390,7 +391,7 @@ export function BrandPage({ l, route, site }) {
             <p className="eyebrow">{heading}</p>
             <h2>{choose(l, "From flavour to bottle", "من النكهة إلى العبوة", "De la saveur à la bouteille", "От вкуса до бутылки")}</h2>
             <p>{copy.process[l]}</p>
-            <a className="button" href={url(l, "production")}>{x[4]}</a>
+            <SiteLink className="button" href={url(l, "production")}>{x[4]}</SiteLink>
           </section>
           <CompleteCollection l={l} site={site} />
         </>
@@ -402,9 +403,9 @@ export function BrandPage({ l, route, site }) {
           {site?.documents?.Certificates.some(doc=>doc.language===l)
             ? <VerifiedDocuments l={l} items={site.documents.Certificates}/>
             : <p>{choose(l,"No verified files available yet.", "لا توجد ملفات معتمدة متاحة حالياً.", "Aucun document vérifié n’est encore disponible.", "Проверенные файлы пока недоступны.")}</p>}
-          <a className="button" href={linkFor(second,"contact")}>
+          <SiteLink className="button" href={linkFor(second,"contact")}>
             {second?.cta?.[l] || L.contact}
-          </a>
+          </SiteLink>
         </section>
       ) : (
         <>
@@ -416,12 +417,12 @@ export function BrandPage({ l, route, site }) {
           <section className="section center narrow">
             <h2 className="eyebrow">{second?.heading?.[l] || (factory ? copy.formats[l] : L.drinks)}</h2>
             <p>{second?.body?.[l] || (factory ? copy.process[l] : copy.story[l])}</p>
-            <a
+            <SiteLink
               className="button"
               href={linkFor(second,factory ? "quality" : "production")}
             >
               {second?.cta?.[l] || (factory ? more(l)[1][1] : x[4])}
-            </a>
+            </SiteLink>
           </section>
         </>
       )}

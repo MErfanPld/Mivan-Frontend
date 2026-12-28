@@ -1,4 +1,5 @@
 "use client";
+import SiteLink from "./SiteLink";
 import {useState} from "react";
 import TradeInquiry from "./TradeInquiry";
 import {url,choose} from "./data";
@@ -11,11 +12,11 @@ const unique=values=>[...new Set(values.filter(Boolean))];
 const num=(l,n)=>n==null?"—":new Intl.NumberFormat(l).format(n);
 function Card({l,node,product=false}){
  const image=node.media?.[0]||node.skus?.[0]?.media?.[0];
- return <a className="mc-card" href={url(l,node.path)}>
+ return <SiteLink className="mc-card" href={url(l,node.path)}>
  {image?<img className="mc-card-image" src={image} alt={value(l,node.name)} loading="lazy" width="640" height="420"/>:<div className="mc-card-plain" aria-hidden="true"><span>MIVAN</span></div>}
- <div><p className="mc-kicker">{product?value(l,node.group):t(l,node.kind==="group"?"category":node.kind==="subgroup"?"subcategory":"brand")}</p><h2>{value(l,node.name)}</h2>{!product&&node.description&&<p>{value(l,node.description)}</p>}{product&&node.brand&&<p>{value(l,node.brand)}</p>}<span className="mc-link">{product?t(l,"explore"):t(l,"view")} <span aria-hidden="true">→</span></span></div></a>;
+ <div><p className="mc-kicker">{product?value(l,node.group):t(l,node.kind==="group"?"category":node.kind==="subgroup"?"subcategory":"brand")}</p><h2>{value(l,node.name)}</h2>{!product&&node.description&&<p>{value(l,node.description)}</p>}{product&&node.brand&&<p>{value(l,node.brand)}</p>}<span className="mc-link">{product?t(l,"explore"):t(l,"view")} <span aria-hidden="true">→</span></span></div></SiteLink>;
 }
-function Breadcrumb({l,catalog,node}){return <nav className="mc-breadcrumb" aria-label={t(l,"category")}><a href={url(l)}>{t(l,"home")}</a>{node.parents.map(p=><a href={url(l,p)} key={p}>{value(l,catalog.nodes[p]?.name)}</a>)}<span aria-current="page">{value(l,node.name)}</span></nav>;}
+function Breadcrumb({l,catalog,node}){return <nav className="mc-breadcrumb" aria-label={t(l,"category")}><SiteLink href={url(l)}>{t(l,"home")}</SiteLink>{node.parents.map(p=><SiteLink href={url(l,p)} key={p}>{value(l,catalog.nodes[p]?.name)}</SiteLink>)}<span aria-current="page">{value(l,node.name)}</span></nav>;}
 function Browse({l,catalog,node}){
  const [query,setQuery]=useState(""),[filters,setFilters]=useState({});
  const products=catalog.products.filter(p=>p.parents.includes(node.path));
@@ -58,11 +59,11 @@ function Detail({l,catalog,node}){
  {media.length>1&&<div className="mc-thumbs" aria-label={t(l,"photos")}>{media.map((src,i)=><button key={src} type="button" onClick={()=>{setCurrent(i);setZoom(false)}} aria-pressed={i===current}><img src={src} alt={t(l,"photos")+" "+(i+1)}/></button>)}</div>}
  {zoom&&<div className="mc-zoom" role="dialog" aria-modal="true" aria-label={t(l,"zoom")} onClick={()=>setZoom(false)} onKeyDown={e=>{if(e.key==="Escape")setZoom(false)}}><button autoFocus type="button" onClick={()=>setZoom(false)}>{t(l,"close")} ×</button><img src={media[Math.min(current,media.length-1)]} alt={value(l,node.name)}/></div>}</>}
  {video&&<video controls preload="metadata" src={video}/>}</div>
- <div className="mc-product-info"><p className="mc-kicker">{value(l,node.group)}</p>{node.brand&&<a href={url(l,node.brandPath)}>{catalog.nodes[node.brandPath]?.logo&&<img className="mc-brand-logo" src={catalog.nodes[node.brandPath].logo} alt=""/>}{value(l,node.brand)}</a>}<h1>{value(l,node.name)}</h1>{node.description&&<p>{value(l,node.description)}</p>}
+ <div className="mc-product-info"><p className="mc-kicker">{value(l,node.group)}</p>{node.brand&&<SiteLink href={url(l,node.brandPath)}>{catalog.nodes[node.brandPath]?.logo&&<img className="mc-brand-logo" src={catalog.nodes[node.brandPath].logo} alt=""/>}{value(l,node.brand)}</SiteLink>}<h1>{value(l,node.name)}</h1>{node.description&&<p>{value(l,node.description)}</p>}
  {attributes.map(k=>{const values=unique(node.skus.map(s=>attribute(s,k)));return values.length>1?<label className="mc-select" key={k}>{t(l,k)}<select value={attribute(sku,k)} onChange={e=>change(k,e.target.value)}>{values.map(v=><option key={v}>{v}</option>)}</select></label>:values.length===1?<p key={k}><strong>{t(l,k)}: </strong>{values[0]}</p>:null})}
  {node.skus.length>1?<label className="mc-select">{t(l,"sku")}<select value={sku.id} onChange={e=>{setSelected(e.target.value);setCurrent(0)}}>{node.skus.map(s=><option key={s.id} value={s.id}>{s.code}</option>)}</select></label>:<p><strong>{t(l,"sku")}: </strong>{sku.code}</p>}
  {show("features")&&sku.features.length>0&&<ul className="mc-features">{sku.features.map((f,i)=><li key={i}>{value(l,f)}</li>)}</ul>}
- {show("enquiry")&&<a href="#trade-enquiry" className="button filled">{t(l,"inquire")}</a>}</div></div>
+ {show("enquiry")&&<SiteLink href="#trade-enquiry" className="button filled">{t(l,"inquire")}</SiteLink>}</div></div>
  {(about||sku.nutrition.length>0||info.length>0||specifications.length>0)&&<Section title={t(l,"about")}>
  {about&&<p>{about}</p>}
  {info.map(k=><div key={k}><h3>{t(l,k)}</h3><p>{value(l,facts[k])}</p></div>)}
@@ -70,12 +71,12 @@ function Detail({l,catalog,node}){
  {sku.nutrition.length>0&&<div><h3>{t(l,"nutrition")}</h3>{sku.servingSize&&<p>{choose(l,"Serving size","حجم الحصة","Portion","Размер порции")}: {num(l,sku.servingSize)} ml · {choose(l,"Servings per container","الحصص في العبوة","Portions par emballage","Порций в упаковке")}: {num(l,sku.servingsPerContainer)}</p>}<div className="mc-table-scroll"><table><thead><tr><th scope="col">{t(l,"nutrition")}</th><th scope="col">{t(l,"per100")}</th><th scope="col">{t(l,"perServing")}</th>{sku.nutrition.some(r=>r.dailyValue!=null)&&<th scope="col">{t(l,"daily")}</th>}</tr></thead><tbody>{sku.nutrition.map((r,i)=><tr key={i}><th scope="row">{value(l,r.name)}</th><td>{r.per100==null?"—":num(l,r.per100)+" "+r.unit}</td><td>{r.perServing==null?"—":num(l,r.perServing)+" "+r.unit}</td>{sku.nutrition.some(r=>r.dailyValue!=null)&&<td>{num(l,r.dailyValue)}</td>}</tr>)}</tbody></table></div></div>}
  </Section>}
  {(serving||servingMedia)&&<Section title={t(l,"serving")}>{serving&&<p>{serving}</p>}{servingMedia&&<img className="mc-serving" src={servingMedia} alt={t(l,"serving")} loading="lazy"/>}</Section>}
- {certificates.length>0&&<Section title={t(l,"certifications")}><ul>{certificates.map((c,i)=><li key={i}><a href={c.url} target="_blank" rel="noopener noreferrer">{value(l,c.name)}</a></li>)}</ul></Section>}
+ {certificates.length>0&&<Section title={t(l,"certifications")}><ul>{certificates.map((c,i)=><li key={i}><SiteLink href={c.url} target="_blank" rel="noopener noreferrer">{value(l,c.name)}</SiteLink></li>)}</ul></Section>}
  {show("trade")&&(trade.length>0||sku.barcode||sku.caseBarcode)&&<Section title={t(l,"trade")}><dl>{sku.barcode&&<div><dt>{choose(l,"Unit GTIN","الرمز الشريطي للوحدة","GTIN unité","GTIN единицы")}</dt><dd>{sku.barcode}</dd></div>}{sku.caseBarcode&&<div><dt>{choose(l,"Case GTIN","الرمز الشريطي للكرتون","GTIN carton","GTIN коробки")}</dt><dd>{sku.caseBarcode}</dd></div>}{trade.map((r,i)=><div key={i}><dt>{value(l,r.name)}</dt><dd>{value(l,r.value)}</dd></div>)}</dl></Section>}
- {docs.length>0&&<Section title={t(l,"download")}><ul>{docs.map((d,i)=><li key={i}><a href={d.url} target="_blank" rel="noopener noreferrer">{value(l,d.name)}</a></li>)}</ul></Section>}
- {whereToBuy.length>0&&<Section title={t(l,"whereToBuy")}><ul>{whereToBuy.map((c,i)=><li key={i}><a href={c.url} target="_blank" rel="noopener noreferrer">{value(l,c.name)}</a></li>)}</ul></Section>}
+ {docs.length>0&&<Section title={t(l,"download")}><ul>{docs.map((d,i)=><li key={i}><SiteLink href={d.url} target="_blank" rel="noopener noreferrer">{value(l,d.name)}</SiteLink></li>)}</ul></Section>}
+ {whereToBuy.length>0&&<Section title={t(l,"whereToBuy")}><ul>{whereToBuy.map((c,i)=><li key={i}><SiteLink href={c.url} target="_blank" rel="noopener noreferrer">{value(l,c.name)}</SiteLink></li>)}</ul></Section>}
  {faq.length>0&&<Section title={t(l,"faq")}>{faq.map((f,i)=><details key={i}><summary>{value(l,f.question)}</summary><p>{value(l,f.answer)}</p></details>)}</Section>}
- {show("enquiry")&&<section className="mc-section" id="trade-enquiry"><h2>{t(l,"inquire")}</h2><TradeInquiry key={sku.id} l={l} product={node} sku={sku}/><a className="mc-link" href={url(l,"contact")}>{t(l,"consumer")}</a></section>}
+ {show("enquiry")&&<section className="mc-section" id="trade-enquiry"><h2>{t(l,"inquire")}</h2><TradeInquiry key={sku.id} l={l} product={node} sku={sku}/><SiteLink className="mc-link" href={url(l,"contact")}>{t(l,"consumer")}</SiteLink></section>}
  {show("related")&&related.length>0&&<Section title={t(l,"related")}><div className="mc-grid">{related.slice(0,6).map(p=><Card key={p.path} l={l} node={p} product/>)}</div></Section>}</>;
 }
 export default function ProductCatalog({l,catalog,path}){

@@ -1,7 +1,7 @@
 /**
  * Public server-side projection. Reads no session/admin endpoints; each record
  * must be an explicitly published multilingual snapshot from the Django API.
- * The bundled editorial content is the approved fallback, never CMS drafts.
+ * Only published snapshots supply factual/editorial copy. Bundled routing and media may preserve layout, never demo copy.
  */
 import { cache } from "react";
 import {projectCatalog,catalogModules,catalogTitle,catalogDescription,catalogTranslationReady} from "./catalog-content.js";
@@ -241,13 +241,13 @@ export function projectPublicSite(records = [], manifest = null, connected = fal
     // detached Section remains published in the API but is not rendered here.
     const rows = Array.isArray(page.fields.sections) ? page.fields.sections.map(id=>byId.get(id)).filter(Boolean) : published;
     return [path, rows.map(r => ({
-      id:r.id, type:r.fields.blockType || r.fields.type, position:position(r), heading:pair(r.fields.heading,rowName(r,bundledHeading(path,position(r)||1))), body:currentBody(path,r.fields.body,bundledBody(path,position(r)||1)),
+      id:r.id, type:r.fields.blockType || r.fields.type, position:position(r), heading:pair(r.fields.heading,rowName(r,bundledHeading(path,position(r)||1))), body:currentBody(path,r.fields.body),
       image:mediaOf(r,"image/"), cta:r.fields.cta ? pair(r.fields.cta,bundledCTA(path,position(r)||1)) : null, link:href(r.fields.ctaPath ?? r.fields.link),
     }))];
   }));
   const banner = (row) => ({
     id:row.id, position:position(row), heading:pair(row.fields.heading,rowName(row,bundledHeading(row.fields.path,position(row)||1))),
-    body:pair(row.fields.body,pair(row.fields.copy,bundledBody(row.fields.path,position(row)||1))), image:mediaOf(row,"image/"), cta:row.fields.cta ? pair(row.fields.cta,bundledCTA(row.fields.path,position(row)||1)) : null, link:href(row.fields.link),
+    body:pair(row.fields.body,pair(row.fields.copy)), image:mediaOf(row,"image/"), cta:row.fields.cta ? pair(row.fields.cta,bundledCTA(row.fields.path,position(row)||1)) : null, link:href(row.fields.link),
   });
   const banners = Object.fromEntries(Array.from(routeSet).map(path => [path,sorted(byModule("Banners").filter(r => r.fields.path === path)).map(banner)]));
   const sliders = Object.fromEntries(Array.from(routeSet).map(path => [path,sorted(byModule("Sliders").filter(r => r.fields.path === path)).map(banner)]));
@@ -272,18 +272,18 @@ export function projectPublicSite(records = [], manifest = null, connected = fal
     if (idx >= 0) films[idx]=film; else films.push(film);
   }
   films.sort((a,b)=>a.position-b.position);
-  sections[""]?.forEach((s,i) => {
-    const idx = films.findIndex(f=>f.position===s.position);
-    if(idx<0) return;
-    const film=films[idx];
-    for(const l of langs) film[l]=[s.body?.[l] || film[l][0], s.heading?.[l] || film[l][1], s.cta?.[l] || film[l][2]];
-    if(s.link!==null) film.id=s.link;
-    if(s.image) film.poster=s.image;
-  });
-  if (pages[""] && !sections[""]?.length && !byModule("Videos").length) {
-    const title = pair(pages[""].fields.heading,rowName(pages[""],bundledHeading("",1)));
-    for (const l of langs) films[0][l] = [films[0][l][0],title[l],films[0][l][2]];
+  // Keep the existing visual film layout, but require an attached, published
+  // CMS section for each scene. Never substitute demo captions or links.
+  const approvedFilms=[];
+  for(const section of sections[""]||[]){
+    if(!section.heading||!section.body)continue;
+    const source=films.find(f=>f.position===section.position);
+    if(!source)continue;
+    const film={...source,id:section.link!==null?section.link:null,poster:section.image||source.poster};
+    for(const l of langs)film[l]=[section.body[l],section.heading[l],section.cta?.[l]||null];
+    approvedFilms.push(film);
   }
+  films.splice(0,films.length,...approvedFilms);
   const menuRecords=byModule("Menus");
   const finalNav=buildFinalNavigation({menuRecords,catalog,news,paths:[...routeSet]});
   // The released frontend never exposes legacy demo catalogue/news when the API is temporarily down.
@@ -360,7 +360,7 @@ export function projectPublicSite(records = [], manifest = null, connected = fal
     }
     return !dynamic || (!!page && !!sectionRows.some(r=>genuine(r.fields.body,l)));
   }
-  return {translationReady,connected,catalog,news,finalNav,finalMode, brand:brandName, labels:localLabels, families:liveFamilies, categoryDescriptions, categoryImages, products:normalizedProducts, articles:normalizedArticles, films,
+  return {translationReady,connected,catalog,news,finalNav,finalMode, brand:brandName, labels:localLabels, families:liveFamilies, categoryDescriptions, categoryImages, products:[], articles:[], films,
     pageRecords:pages, sections,banners,sliders, pageFilms, menus,documents,production,contacts, seoRows,manifestPages,
     logo:mediaFor(settings?.fields.logo), routes:[...routeSet], livePaths:[...livePaths], titleFor, mediaFor};
 }
@@ -379,6 +379,27 @@ export function pageContent(site,path,l) {
   };
 }
 
+export function contentReady(site,path,l) {
+  if(site.catalog?.routes.includes(path))return path!=="products"||site.catalog.menu.length>0;
+  if(site.news?.routes.includes(path))return true;
+  if(["cookie-settings","sitemap","trade/thank-you"].includes(path))return true;
+  if(path==="quality-certifications"&&site.documents?.Certificates?.some(x=>x.language===l&&x.file))return true;
+  if(!site.pageRecords[path])return false;
+  if(!path)return !!(site.films.length||(site.sections[""]||[]).some(b=>b.body?.[l]||b.image));
+  return !!((site.sections[path]||[]).some(b=>b.body?.[l]||b.image)||(site.banners[path]||[]).some(b=>b.body?.[l]||b.image)||(site.pageFilms?.[path]||[]).length||(path==="catalogs"&&site.documents.Catalogs.some(d=>d.language===l&&d.file)));
+}
+export const pendingCopy=localized(l=>({en:"Coming soon. Content will be available after approval.",ar:"قريباً. سيُتاح المحتوى بعد اعتماده.",fr:"Bientôt. Le contenu sera disponible après validation.",ru:"Скоро. Материалы будут доступны после утверждения."})[l]);
+export function publicRouteTitle(site,path,l){
+  if(path==="")return site.pageRecords[""]?site.titleFor("")?.[l]||"MIVAN":"MIVAN";
+  if(path==="news"||path==="articles"||path.startsWith("articles/"))return site.news?.byPath[path]?.content?.[l]?.title||NAV.news[l];
+  if(path==="drinks"||path.startsWith("drinks/"))return NAV.products[l];
+  if(path==="production")return NAV.technology[l];
+  if(path==="quality")return NAV["quality-certifications"][l];
+  if(path==="story")return site.pageRecords[path]?site.titleFor(path)?.[l]||NAV["our-story"][l]:NAV["our-story"][l];
+  if(path==="manufacturing-technology")return NAV.technology[l];
+  if(site.catalog?.routes.includes(path)||site.news?.routes.includes(path)||site.pageRecords[path])return site.titleFor(path)?.[l]||"MIVAN";
+  return NAV[path]?.[l]||site.titleFor(path)?.[l]||"MIVAN";
+}
 export function pageSeo(site,path,l) {
   const manifest=site.manifestPages[path], row=site.seoRows[path], page=site.pageRecords[path], f=row?.fields||{};
   let canonical=publicPath(f.canonicalPath ?? f.canonical) ?? path;
@@ -389,26 +410,23 @@ export function pageSeo(site,path,l) {
     if(raw.pathname.startsWith(prefix)) canonical=publicPath(raw.pathname.slice(prefix.length).replace(/\/$/,"")) ?? canonical;
   } catch {}
   if (!site.routes.includes(canonical)) canonical=path;
-  const manifestTitle=(l==="en"||l==="ar"||genuine(f.title,l)||genuine(row,l)||genuine(page?.fields.heading,l)||genuine(page,l))?str(manifest?.languages?.[l]?.title):null;
+  const ready=contentReady(site,path,l);
   const inactiveLegacyNews=site.finalMode&&!site.news?.active&&(path==="news"||path==="articles"||path.startsWith("articles/"));
-  const dynamicTitle=(inactiveLegacyNews||path==="news")?NAV.news[l]:site.catalog?.routes.includes(path)?catalogTitle(site.catalog,path,l):site.news?.routes.includes(path)?(site.news.byPath[path]?.seoTitle?.[l]||site.news.titleFor(path)?.[l]):path==="cookie-settings"?NAV[path][l]:null;
-  const title=dynamicTitle || manifestTitle || (row ? pair(f.title,rowName(row,bundledTitle(path)))?.[l] : null) || (page ? pair(page.fields.heading,rowName(page,bundledTitle(path)))?.[l] : null) || null;
+  const manifestTitle=(l==="en"||l==="ar"||genuine(f.title,l)||genuine(row,l)||genuine(page?.fields.heading,l)||genuine(page,l))?str(manifest?.languages?.[l]?.title):null;
+  const dynamicTitle=site.catalog?.routes.includes(path)?catalogTitle(site.catalog,path,l):site.news?.routes.includes(path)?(site.news.byPath[path]?.seoTitle?.[l]||site.news.titleFor(path)?.[l]):null;
+  const title=ready?(dynamicTitle||manifestTitle||(row?pair(f.title,rowName(row))?.[l]:null)||(page?pair(page.fields.heading,rowName(page))?.[l]:null)||publicRouteTitle(site,path,l)):publicRouteTitle(site,path,l);
   const manifestDescription=(l==="en"||l==="ar"||genuine(f.description,l))?str(manifest?.languages?.[l]?.description):null;
-  const client=companyProfile.pages[path];
-  const imported=!client || !!page || !!row;
-  const description=(inactiveLegacyNews?null:site.catalog?.routes.includes(path)?catalogDescription(site.catalog,path,l):site.news?.routes.includes(path)?site.news.descriptionFor(path,l):null)||currentNotice(path,l,(imported ? manifestDescription || (row ? pair(f.description,bundledBody(path))?.[l] : null) : null) || client?.description?.[l] || null);
-  let image=site.mediaFor(f.socialImage) || site.mediaFor(row?.asset);
-  if (!image) {
-    try {image=site.mediaFor(new URL(manifest?.languages?.[l]?.socialImage).pathname);} catch {}
-  }
+  const description=ready?((site.catalog?.routes.includes(path)?catalogDescription(site.catalog,path,l):site.news?.routes.includes(path)?site.news.descriptionFor(path,l):null)||manifestDescription||(row?pair(f.description)?.[l]:null)||pageContent(site,path,l).body||null):pendingCopy[l];
+  let image=ready?(site.mediaFor(f.socialImage)||site.mediaFor(row?.asset)):null;
+  if(ready&&!image){try{image=site.mediaFor(new URL(manifest?.languages?.[l]?.socialImage).pathname)}catch{}}
   const preview=process.env.MIVAN_QA_PREVIEW === "1" || process.env.VERCEL_ENV === "preview";
   const isCatalog=site.catalog?.routes.includes(path), isNews=site.news?.routes.includes(path), isManufacturing=manufacturingPaths.includes(path);
   const isLegacy=site.finalMode && (path==="production"||path==="quality"||path==="drinks"||path.startsWith("drinks/")||path==="articles"||path.startsWith("articles/"));
-  const eligible=(isCatalog ? (path!=="products"||site.catalog.menu.length>0) : isNews ? true : isManufacturing ? !!page : (routes.includes(path) || !!page || path==="cookie-settings"));
+  const eligible=ready;
   const indexable=!preview && !inactiveLegacyNews && !isLegacy && eligible && site.translationReady(path,l) && path!=="trade/thank-you" && page?.fields.indexable!==false && f.indexable!==false && f.robots?.index!==false && manifest?.indexable!==false && canonical===path;
   const follow=!preview && f.robots?.follow!==false && manifest?.robots?.follow!==false;
   const modified=manifest?.lastModified || row?.updatedAt || page?.updatedAt;
-  return {title:!imported ? client.title[l]+" | MIVAN" : title,description,image,canonical,indexable,follow,lastModified:typeof modified==="string" && !Number.isNaN(Date.parse(modified)) ? modified : null,
+  return {title,description,image,canonical,indexable,follow,lastModified:typeof modified==="string" && !Number.isNaN(Date.parse(modified)) ? modified : null,
     explicit:!!page || !!row || !!isCatalog || !!isNews || path==="cookie-settings",
     alternates:{...Object.fromEntries(langs.filter(lang=>site.translationReady(canonical,lang)).map(lang=>[lang,origin+url(lang,canonical)])),"x-default":origin+url("en",canonical)},
   };

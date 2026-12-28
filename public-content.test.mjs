@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { projectPublicSite,pageContent,pageSeo } from "./app/public-content.js";
+import { projectPublicSite,pageContent,pageSeo,contentReady,pendingCopy } from "./app/public-content.js";
 import { routes } from "./app/data.js";
 const id=(n)=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
 const r=(n,module,fields,en="English",ar="العربية",asset="",status="published")=>({id:id(n),module,en,ar,fields,asset,status,version:2,updatedAt:"2026-01-01T00:00:00Z"});
 const pair=(en,ar)=>({en,ar});
-test("approved fallback keeps all static routes and excludes thank-you from SEO",()=>{
+test("empty or unavailable API keeps routes but never displays or indexes sample content",()=>{
  const site=projectPublicSite();
  assert.ok(routes.every(path=>site.routes.includes(path)));
  assert.ok(site.routes.includes("products")&&site.routes.includes("manufacturing-technology")&&site.routes.includes("cookie-settings"));
@@ -13,11 +13,12 @@ test("approved fallback keeps all static routes and excludes thank-you from SEO"
  assert.equal(pageSeo(site,"manufacturing-technology","en").indexable,false);
  assert.ok(site.routes.includes("news"));
  assert.equal(pageSeo(site,"news","en").indexable,false);
- assert.equal(site.products.length,5);
- assert.equal(site.articles.length,3);
- assert.equal(site.films.length,3);
+ assert.equal(site.products.length,0);
+ assert.equal(site.articles.length,0);
+ assert.equal(site.films.length,0);
  assert.equal(pageSeo(site,"trade/thank-you","en").indexable,false);
- assert.equal(pageSeo(site,"story","ar").indexable,true);
+ assert.equal(pageSeo(site,"story","ar").indexable,false);
+ assert.equal(pageSeo(site,"story","en").description,pendingCopy.en);
  assert.deepEqual(site.livePaths,[]);
 });
 test("only published records override copy and route, media and SEO remain safe",()=>{
@@ -43,10 +44,8 @@ test("only published records override copy and route, media and SEO remain safe"
  assert.equal(pageSeo(site,"story","ar").indexable,false);
  assert.ok(!site.routes.includes("private-draft"));
  assert.ok(site.routes.includes("new-live"));
- assert.equal(site.products.find(p=>p.slug==="limona").n.en,"Published drink");
- assert.equal(site.products.find(p=>p.slug==="limona").image,secure);
- assert.equal(site.products.find(p=>p.slug==="limona").specifications[0].ingredients.en,"Verified ingredients");
- assert.equal(site.products.find(p=>p.slug==="menta").n.en,"Menta");
+ assert.equal(site.products.length,0); // legacy products require migration into approved catalog
+ assert.equal(pageSeo(site,"drinks/sparkling/menta","en").indexable,false);
  assert.deepEqual(site.menus.header.map(x=>x.path),["new-live"]);
  assert.equal(site.mediaFor("https://evil.invalid/foo.webp"),null);
  assert.equal(site.mediaFor("/api/v1/media/"+id(99)+"/"),null);
@@ -83,15 +82,24 @@ test("all four published locales override static, draft stays excluded",()=>{
 });
 test("changed bilingual source never reuses unrelated static FR/RU translation",()=>{
  const changed={en:"New company information",ar:"معلومات جديدة"};
- const site=projectPublicSite([r(30,"Pages",{path:"story",heading:changed},changed.en,changed.ar)],null,true);
+ const site=projectPublicSite([r(30,"Pages",{path:"story",heading:changed,sections:[id(31)]},changed.en,changed.ar),r(31,"Sections",{path:"story",page:id(30),position:1,body:changed},changed.en,changed.ar)],null,true);
  assert.equal(pageContent(site,"story","fr").title,changed.en);
  assert.equal(pageSeo(site,"story","fr").indexable,false);
  assert.equal(pageSeo(site,"story","en").indexable,true);
  assert.equal(pageSeo(site,"story","en").alternates.fr,undefined);
 });
 test("published new untranslated pages show deliberate English fallback without FR/RU indexing",()=>{
- const site=projectPublicSite([r(40,"Pages",{path:"new-information"},"English page","صفحة عربية")],null,true);
+ const site=projectPublicSite([r(40,"Pages",{path:"new-information",sections:[id(41)]},"English page","صفحة عربية"),r(41,"Sections",{path:"new-information",page:id(40),position:1,body:pair("Approved body","نص معتمد")},"English page","صفحة عربية")],null,true);
  assert.equal(pageContent(site,"new-information","ru").title,"English page");
  assert.equal(pageSeo(site,"new-information","ru").indexable,false);
  assert.equal(pageSeo(site,"new-information","en").indexable,true);
+});
+
+test("approved home scenes only; missing and archived sections never use sample text",()=>{
+ const tr={en:"Approved scene",ar:"عنوان معتمد",fr:"Section approuvée",ru:"Утверждено"};
+ const rows=[r(80,"Pages",{path:"",sections:[id(81),id(82),id(83)]}),r(81,"Sections",{path:"",page:id(80),position:1,heading:tr,body:tr,cta:tr,link:"story"}),r(82,"Sections",{path:"",page:id(80),position:2,heading:tr,body:tr},"Draft","مسودة","","draft"),r(83,"Sections",{path:"",page:id(80),position:3,heading:tr,body:tr},"Archived","مؤرشف","","archived")];
+ const site=projectPublicSite(rows,null,true);
+ assert.equal(site.films.length,1); assert.equal(site.films[0].en[1],tr.en);
+ assert.equal(contentReady(site,"","en"),true);assert.equal(contentReady(site,"privacy","en"),false);
+ assert.equal(pageSeo(site,"privacy","en").description,pendingCopy.en);
 });

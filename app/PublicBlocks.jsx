@@ -1,3 +1,4 @@
+import SiteLink from "./SiteLink";
 import { Film } from "./interactions";
 import { choose, url } from "./data";
 
@@ -7,7 +8,7 @@ export function ContentBlock({ l, block }) {
     {block.image && <img src={block.image} alt="" loading="lazy" style={{width:"100%",maxHeight:560,objectFit:"contain",margin:"0 auto 2rem"}} />}
     {block.heading?.[l] && <h2>{block.heading[l]}</h2>}
     {block.body?.[l] && <p className="body-copy">{block.body[l]}</p>}
-    {block.cta?.[l] && block.link !== null && <a className="button outlined" href={url(l,block.link)}>{block.cta[l]}</a>}
+    {block.cta?.[l] && block.link !== null && <SiteLink className="button outlined" href={url(l,block.link)}>{block.cta[l]}</SiteLink>}
   </section>;
 }
 export function editorialSection(site,path,position) {
@@ -22,7 +23,7 @@ export function PublishedBlocks({ l, site, path, skipFirst=false }) {
   const blocks=[...sections.slice(home ? Math.min(sections.length,site.films.length) : skipFirst ? 1:0).filter(block=>!consumed.has(block.id)),...banners.slice(1),...sliders];
   const featured=["story","trade","trade/export","trade/distribution"].includes(path);
   const films=(site.pageFilms?.[path]||[]).slice(featured?1:0);
-  return <>{blocks.map(block=><ContentBlock key={block.id} l={l} block={block}/>)}{films.map((film,i)=><section key={film.src+"-"+i} className="brand-film-feature"><div className="brand-film-media"><Film l={l} src={film.src} mobile={film.mobile} poster={film.poster} mobilePoster={film.mobilePoster}/></div><div className="brand-film-caption narrow center"><h2>{film[l]?.[1]}</h2><a className="button outlined" href={url(l,film.id)}>{film[l]?.[2]}</a></div></section>)}</>;
+  return <>{blocks.map(block=><ContentBlock key={block.id} l={l} block={block}/>)}{films.map((film,i)=><section key={film.src+"-"+i} className="brand-film-feature"><div className="brand-film-media"><Film l={l} src={film.src} mobile={film.mobile} poster={film.poster} mobilePoster={film.mobilePoster}/></div><div className="brand-film-caption narrow center"><h2>{film[l]?.[1]}</h2><SiteLink className="button outlined" href={url(l,film.id)}>{film[l]?.[2]}</SiteLink></div></section>)}</>;
 }
 export function VerifiedDocuments({l,items}) {
   const docs=(items || []).filter(r=>r.language===l);
@@ -32,7 +33,7 @@ export function VerifiedDocuments({l,items}) {
       <h3>{doc.title[l]}</h3>
       {doc.issuer && <p>{doc.issuer}</p>}
       {doc.validUntil && <p>{choose(l,"Validity date", "تاريخ الصلاحية", "Date de validité", "Срок действия")}: <time dateTime={doc.validUntil}>{doc.validUntil}</time></p>}
-      <a className="button outlined" href={doc.file} download>{choose(l,"Download PDF", "تحميل PDF", "Télécharger le PDF", "Скачать PDF")}</a>
+      <SiteLink className="button outlined" href={doc.file} download>{choose(l,"Download PDF", "تحميل PDF", "Télécharger le PDF", "Скачать PDF")}</SiteLink>
     </li>)}
   </ul>;
 }
