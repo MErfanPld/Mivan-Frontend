@@ -444,7 +444,7 @@ export default async function Page({ params }) {
   const journal = path==="articles" || !!article;
   const utility=["privacy","terms","cookies","sitemap"].includes(path);
   const newCatalog=site.catalog.routes.includes(path), newNews=site.news.routes.includes(path), manufacturing=manufacturingPaths.includes(path), cookies=path==="cookie-settings";
-  const legacyNews=site.finalMode && journal && !site.news.active;
+  const legacyNews=site.finalMode && (journal||path==="news") && !site.news.active;
   const dedicated=newCatalog||newNews||manufacturing||cookies||legacyNews;
   const generic = !routes.includes(path) && !p && !article && !group;
   let view = !path ? <Home l={l} site={site}/> : newCatalog ? <ProductCatalog l={l} catalog={site.catalog} path={path}/> : newNews ? <NewsInsights l={l} path={path} site={site}/> : manufacturing ? <Manufacturing l={l} path={path} site={site}/> : cookies ? <CookieSettings l={l}/> : legacyNews ? <section className="section utility"><h1>{NAV.news[l]}</h1><p>{pick(l,"Further information will be available once reviewed.","ستتاح المزيد من المعلومات بعد مراجعتها.","Les informations seront disponibles après validation.","Информация появится после проверки.")}</p></section> : p ? <Product l={l} p={p} site={site} path={path}/> :

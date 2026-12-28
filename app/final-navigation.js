@@ -6,7 +6,7 @@ export const NAV = {
   story:names('About Us','من نحن','À propos','О компании'),
   products:names('Products','المنتجات','Produits','Продукция'),
   'manufacturing-technology':names('Manufacturing','التصنيع','Fabrication','Производство'),
-  news:names('News & Insights','الأخبار والرؤى','Actualités et perspectives','Новости и аналитика'),
+  news:names('Articles','المقالات','Articles','Статьи'),
   'our-story':names('Our Story','قصتنا','Notre histoire','Наша история'),
   'company-profile':names('Company Profile','نبذة عن الشركة','Présentation de l’entreprise','О компании'),
   'business-partnerships':names('Business Partnerships','الشراكات التجارية','Partenariats commerciaux','Деловые партнёрства'),
@@ -20,8 +20,8 @@ export const NAV = {
   'cookie-settings':names('Cookie Settings','إعدادات ملفات تعريف الارتباط','Paramètres des cookies','Настройки cookie'),
   sitemap:names('Sitemap','خريطة الموقع','Plan du site','Карта сайта'),
 };
-export const MAIN_PATHS=['','story','products','manufacturing-technology','news'];
-export const ABOUT_PATHS=['story','company-profile','business-partnerships','careers','contact'];
+export const MAIN_PATHS=['','products','news','story','contact'];
+export const ABOUT_PATHS=['story','company-profile','business-partnerships','careers','manufacturing-technology','quality-certifications'];
 export const LEGAL_PATHS=['privacy','terms','cookies','cookie-settings'];
 export const MAIN_MENU_NAME='MIVAN Final Main Navigation';
 export const ABOUT_MENU_NAME='MIVAN Final About Us Navigation';
@@ -39,6 +39,10 @@ function configured(rows,name,defaults){
   const row=rows?.find(r=>r.id===ids[name])||rows?.find(r=>r.en===name);
   if(!row)return defaults;
   if (!Array.isArray(row.fields?.links))return defaults;
+  // Upgrade the previous five-link menu without waiting on CMS cache refresh.
+  const signature=row.fields.links.map(x=>typeof x==='string'?x:x?.path).join('|');
+  if(name===MAIN_MENU_NAME&&signature==='|story|products|manufacturing-technology|news')return defaults;
+  if(name===ABOUT_MENU_NAME&&signature==='story|company-profile|business-partnerships|careers|contact')return defaults;
   return row.fields.links.map((x,i)=>({x,i})).sort((a,b)=>(a.x?.position??a.i)-(b.x?.position??b.i)||a.i-b.i).map(({x})=>{
     if(x?.enabled===false)return null;
     const path=typeof x==='string'?x:x?.path;
@@ -52,11 +56,9 @@ function configured(rows,name,defaults){
 export function buildFinalNavigation({menuRecords=[],catalog,news,paths=[]}){
   const allowed=new Set(paths);
   const valid=nodes=>nodes.filter(n=>allowed.has(n.path)).map(n=>({...n,children:valid(n.children||[])}));
-  const about=valid(configured(menuRecords,ABOUT_MENU_NAME,defaultRows(ABOUT_PATHS,{story:NAV['our-story']})));
-  const manufacturing=valid(configured(menuRecords,MANUFACTURING_MENU_NAME,defaultRows(['manufacturing-technology','quality-certifications'],{'manufacturing-technology':NAV.technology})));
-  const newNews=(news?.categories||[]).map(c=>item(`news/category/${c.slug}`,c.labels||c.title));
+  const about=valid(configured(menuRecords,ABOUT_MENU_NAME,defaultRows(ABOUT_PATHS,{story:NAV['our-story'],'manufacturing-technology':NAV.technology})));
   const raw=configured(menuRecords,MAIN_MENU_NAME,defaultRows(MAIN_PATHS));
-  const menu=raw.filter(n=>n.path!=='news'||news?.active===true).map(n=>({...n,children:n.path==='story'?about:n.path==='products'?valid(catalog?.menu||[]):n.path==='manufacturing-technology'?manufacturing:n.path==='news'?valid(newNews):[]}));
+  const menu=raw.map(n=>({...n,children:n.path==='story'?about:n.path==='products'?valid(catalog?.menu||[]):[]}));
   const legal=valid(configured(menuRecords,LEGAL_MENU_NAME,defaultRows(LEGAL_PATHS)));
   return {main:valid(menu),legal};
 }

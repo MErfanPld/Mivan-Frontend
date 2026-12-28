@@ -11,6 +11,8 @@ test("approved fallback keeps all static routes and excludes thank-you from SEO"
  assert.ok(site.routes.includes("products")&&site.routes.includes("manufacturing-technology")&&site.routes.includes("cookie-settings"));
  assert.equal(site.catalog.products.length,0);
  assert.equal(pageSeo(site,"manufacturing-technology","en").indexable,false);
+ assert.ok(site.routes.includes("news"));
+ assert.equal(pageSeo(site,"news","en").indexable,false);
  assert.equal(site.products.length,5);
  assert.equal(site.articles.length,3);
  assert.equal(site.films.length,3);

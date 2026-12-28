@@ -157,7 +157,7 @@ export function projectPublicSite(records = [], manifest = null, connected = fal
   const pageRecords = byModule("Pages").filter(r => publicPath(r.fields.path) !== null);
   const pages = Object.fromEntries(pageRecords.map(r => [r.fields.path, r]));
   const pageById = Object.fromEntries(pageRecords.map(r => [r.id, r.fields.path]));
-  const routeSet = new Set([...routes,...Object.keys(pages),...manufacturingPaths,"cookie-settings"]);
+  const routeSet = new Set([...routes,...Object.keys(pages),...manufacturingPaths,"cookie-settings","news"]);
   const catalog=projectCatalog(records,mediaFor);
   catalog.routes.forEach(path=>routeSet.add(path));
   const livePaths=new Set(Object.keys(pages));
@@ -390,8 +390,8 @@ export function pageSeo(site,path,l) {
   } catch {}
   if (!site.routes.includes(canonical)) canonical=path;
   const manifestTitle=(l==="en"||l==="ar"||genuine(f.title,l)||genuine(row,l)||genuine(page?.fields.heading,l)||genuine(page,l))?str(manifest?.languages?.[l]?.title):null;
-  const inactiveLegacyNews=site.finalMode&&!site.news?.active&&(path==="articles"||path.startsWith("articles/"));
-  const dynamicTitle=inactiveLegacyNews?NAV.news[l]:site.catalog?.routes.includes(path)?catalogTitle(site.catalog,path,l):site.news?.routes.includes(path)?(site.news.byPath[path]?.seoTitle?.[l]||site.news.titleFor(path)?.[l]):path==="cookie-settings"?NAV[path][l]:null;
+  const inactiveLegacyNews=site.finalMode&&!site.news?.active&&(path==="news"||path==="articles"||path.startsWith("articles/"));
+  const dynamicTitle=(inactiveLegacyNews||path==="news")?NAV.news[l]:site.catalog?.routes.includes(path)?catalogTitle(site.catalog,path,l):site.news?.routes.includes(path)?(site.news.byPath[path]?.seoTitle?.[l]||site.news.titleFor(path)?.[l]):path==="cookie-settings"?NAV[path][l]:null;
   const title=dynamicTitle || manifestTitle || (row ? pair(f.title,rowName(row,bundledTitle(path)))?.[l] : null) || (page ? pair(page.fields.heading,rowName(page,bundledTitle(path)))?.[l] : null) || null;
   const manifestDescription=(l==="en"||l==="ar"||genuine(f.description,l))?str(manifest?.languages?.[l]?.description):null;
   const client=companyProfile.pages[path];
@@ -405,7 +405,7 @@ export function pageSeo(site,path,l) {
   const isCatalog=site.catalog?.routes.includes(path), isNews=site.news?.routes.includes(path), isManufacturing=manufacturingPaths.includes(path);
   const isLegacy=site.finalMode && (path==="production"||path==="quality"||path==="drinks"||path.startsWith("drinks/")||path==="articles"||path.startsWith("articles/"));
   const eligible=(isCatalog ? (path!=="products"||site.catalog.menu.length>0) : isNews ? true : isManufacturing ? !!page : (routes.includes(path) || !!page || path==="cookie-settings"));
-  const indexable=!preview && !isLegacy && eligible && site.translationReady(path,l) && path!=="trade/thank-you" && page?.fields.indexable!==false && f.indexable!==false && f.robots?.index!==false && manifest?.indexable!==false && canonical===path;
+  const indexable=!preview && !inactiveLegacyNews && !isLegacy && eligible && site.translationReady(path,l) && path!=="trade/thank-you" && page?.fields.indexable!==false && f.indexable!==false && f.robots?.index!==false && manifest?.indexable!==false && canonical===path;
   const follow=!preview && f.robots?.follow!==false && manifest?.robots?.follow!==false;
   const modified=manifest?.lastModified || row?.updatedAt || page?.updatedAt;
   return {title:!imported ? client.title[l]+" | MIVAN" : title,description,image,canonical,indexable,follow,lastModified:typeof modified==="string" && !Number.isNaN(Date.parse(modified)) ? modified : null,
