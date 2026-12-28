@@ -4,6 +4,7 @@ import "../navigation-refined.css";
 import "../collection-refined.css";
 import "../brand-refined.css";
 import "../site-refined.css";
+import "../news.css";
 import { media } from "../data";
 export const metadata = {
   metadataBase: new URL(

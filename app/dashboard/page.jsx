@@ -9,6 +9,9 @@ import { Locale, Login, Brand, Switch, Icon, Overview, Table, Modal, Preview } f
 import { translator } from "./locale";
 import { templates } from "./templates";
 import Properties from "./Properties";
+import EditorialControls from "./EditorialControls";
+import RestrictedCatalog from "./RestrictedCatalog";
+import {catalogModules} from "../catalog-content.js";
 import { CONTENT_LANGUAGES, translationCoverage, fieldsForLanguage } from "./translations";
 const navigation = [
   [
@@ -27,6 +30,7 @@ const navigation = [
   [
     "business",
     [
+      ...catalogModules,
       "Products",
       "Categories",
       "Flavors",
@@ -43,6 +47,7 @@ const navigation = [
 ];
 const clusters = {
   Pages: ["Pages", "Sections", "Menus"],
+  CatalogGroups: catalogModules,
   Products: [
     "Products",
     "Categories",
@@ -102,6 +107,7 @@ export default function Studio() {
   const has = (grant) => grants.includes(grant);
   const allowed = allowedModules(grants);
   const home=section==="Overview", side=useRef(null);
+  const restricted=section==="RestrictedCatalog";
   const canWrite = (g) => allowed.includes(g) && (
     g==="Inquiries" ? has("inquiries.manage") :
     accountModule(g) ? has("accounts.manage") :
@@ -198,12 +204,12 @@ export default function Studio() {
     }
     if(has("content.read")&&!operational&&!isMedia){
       tasks.push(api.list("Media",{pageSize:100,signal:controller.signal}).then(result=>{setMedia(result.results);setReferences(existing=>({...existing,Media:result.results}));}));
-      const needed = section==="Products" ? ["Categories","Packaging"] :
+      const needed = section.startsWith("Catalog") ? catalogModules : section==="Articles" ? ["Pages","Articles","Products","CatalogProducts"] : section==="Products" ? ["Categories","Packaging"] :
         ["Flavors","Packaging"].includes(section) ? ["Products"] :
         section==="Specifications" ? ["Products","Packaging"] :
         section==="Pages" ? ["Sections"] :
         section==="Menus" ? ["Pages","Menus","Products"] :
-        ["Sections","Videos","Banners","Sliders","Factory","Production","SEO","Articles"].includes(section) ? ["Pages"] :
+        ["Sections","Videos","Banners","Sliders","Factory","Production","SEO"].includes(section) ? ["Pages"] :
         ["Certificates","Catalogs"].includes(section) ? ["Products","Factory"] : [];
 
       for(const module of needed) tasks.push(api.list(module,{pageSize:100,signal:controller.signal}).then(result=>setReferences(existing=>({...existing,[module]:result.results}))));
@@ -237,7 +243,7 @@ export default function Studio() {
     }catch(error){failed(error);}finally{wait(false);}
   }
   function open(g,item=null,force=false){
-    if(g!=="Overview"&&!allowed.includes(g))return false;
+    if(g!=="Overview"&&!allowed.includes(g)&&!(g==="RestrictedCatalog"&&has("catalog.restricted")))return false;
     if(!force&&dirty&&!confirm(t("discard")))return false;
     select(g);search("");filter("");go(0);order("recent");edit(item);setFile(null);setContentLang(lang==="ar"?"ar":"en");mark(false);warn("");show("");toggle(false);
     setList({count:0,results:[]});
@@ -278,7 +284,7 @@ export default function Studio() {
       }
       // A verified upload creates a distinct draft Media entry. It isn't
       // automatically public just because a dependent draft uses it.
-      current={...current,asset:uploaded.asset};
+      current=current.module==="CatalogDocuments"?{...current,asset:"",fields:JSON.stringify({...JSON.parse(current.fields),document:uploaded.id},null,2)}:{...current,asset:uploaded.asset};
       edit(current);mark(true);notify("mediaDraft");
     }
     if(current.module==="Media"&&!current.id)throw new ApiError(400,t("selectFile"));
@@ -337,6 +343,7 @@ export default function Studio() {
         <div className="mast"><Brand/><button className="icon mobile" aria-label={t("close")} onClick={()=>toggle(false)}><X/></button></div>
         <nav aria-label={t("menu")}>
           {navItem("Overview")}
+          {has("catalog.restricted")&&navItem("RestrictedCatalog")}
           {navigation.map(([heading,items])=><div key={heading}>
             {items.some(k=>allowed.includes(k))&&<h3>{t(heading)}</h3>}
             {items.filter(k=>allowed.includes(k)&&!subitems.includes(k)).map(k=>navItem(k))}
@@ -370,7 +377,7 @@ export default function Studio() {
           </div>
           {!row&&error&&<p role="alert" className="api-error" dir="auto">{error}</p>}
           {loading&&!row&&<p role="status" className="loading-note">{t("loading")}</p>}
-          {home ? <Overview {...overview} {...{allowed,open,choose,write:canWrite("Products")}}/> : row ? (
+          {restricted ? <RestrictedCatalog lang={lang} permissions={session.permissions}/> : home ? <Overview {...overview} {...{allowed,open,choose,write:canWrite("Products")}}/> : row ? (
             <form onSubmit={event=>{event.preventDefault();commit("save");}}>
               <fieldset disabled={busy} className="editor">
                 <div>
@@ -401,6 +408,7 @@ export default function Studio() {
                         roles={roles} accounts={accounts} grants={grants} references={references} contentLang={!operational?contentLang:undefined}/>
                     </fieldset>
                   </section>}
+                  {row?.id&&["Articles","Settings"].includes(section)&&<EditorialControls {...{row,section,session,dirty,contentLang,references,media}} onRefresh={async()=>{const fresh=await api.get(row.id,row.module);edit(fresh);mark(false);setRevision(x=>x+1);}}/>}
                   {section==="Users"&&!row.id&&<p className="note">{t("provisionPassword")}</p>}
                   {isRoleLocked&&<p className="note">{t("builtinRole")}</p>}
                 </div>
@@ -442,6 +450,7 @@ export default function Studio() {
             </form>
           ) : (
             <section className="card records">
+              {section==="Settings"&&<EditorialControls {...{section,session,contentLang}}/>}
               <div className="filters">
                 <label><Search/><input type="search" aria-label={t("search")} placeholder={t("search")} value={q} maxLength={200} onChange={event=>{search(event.target.value);go(0);}}/></label>
                 {!accountModule(section)&&<select aria-label={t("status")} value={status} onChange={event=>{filter(event.target.value);go(0);}}>

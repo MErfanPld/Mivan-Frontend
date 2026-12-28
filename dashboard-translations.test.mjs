@@ -36,7 +36,7 @@ test("coverage flags incomplete translations without pretending a valid publicat
 });
 test("structured CMS fields never invent metadata or facts",()=>{
   assert.deepEqual(templates.Products.n,{en:"",ar:"",fr:"",ru:""});
-  assert.deepEqual(arrayItem("Menus",["links"]),{path:"",position:0,label:{en:"",ar:"",fr:"",ru:""}});
+  assert.deepEqual(arrayItem("Menus",["links"]),{path:"",position:0,enabled:true,label:{en:"",ar:"",fr:"",ru:""}});
   assert.equal(arrayItem("Settings",["contacts"]).approved,false);
   assert.equal(arrayItem("Specifications",["nutrition","nutrients"]).value,null);
   assert.deepEqual(optionalFields.Pages.heading(),{en:"",ar:"",fr:"",ru:""});

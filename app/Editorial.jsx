@@ -264,6 +264,7 @@ export function Special({ l, route, site }) {
         {copy.start[l]}
       </a>
     );
+  if(route==="experience"&&site?.finalMode)return <><Banner l={l} kind="experience" title={p.title[l]} image={p.image} tag="MIVAN"><p>{p.body[l]}</p><a className="button filled" href={url(l,"products")}>{copy.discover[l]}</a></Banner><CompleteCollection l={l} site={site}/></>;
   if (route === "experience")
     return (
       <>
@@ -319,7 +320,7 @@ export function Special({ l, route, site }) {
       </section>}
       <EditorialFilm l={l} site={site} route={route} film={exporting ? "trade" : "collection"}
         title={choose(l, "The Mivan range in motion", "مجموعة ميوان بالحركة", "La gamme Mivan en mouvement", "Ассортимент Mivan в движении")}
-        body={choose(l, "From Original Malt to our sparkling collection, explore the drinks and formats shown in the range.", "من الشعير الأصلي إلى مجموعة المشروبات الغازية، استكشف المشروبات والعبوات المعروضة في المجموعة.", "D’Original Malt à notre collection pétillante, découvrez les boissons et les formats présentés.", "От Original Malt до нашей газированной коллекции — познакомьтесь с напитками и представленными форматами.")}/>
+        body={copy.story[l]}/>
       <TradeBrief l={l} exporting={exporting} />
       <CompleteCollection l={l} site={site} />
       <EditorialPanel l={l} flip={exporting} tag={copy.format[l]}

@@ -250,10 +250,10 @@ export const homeFilms = [
   {
     id: "drinks",
     art: "collection",
-    en: ["Our drinks", "Explore the Mivan collection", "Discover the drinks"],
-    ar: ["مشروباتنا", "اكتشف مجموعة ميوان", "عرض المشروبات"],
-    fr: ["Nos boissons", "Découvrez la collection Mivan", "Découvrir les boissons"],
-    ru: ["Наши напитки", "Откройте коллекцию Mivan", "Познакомиться с напитками"],
+    en: ["Products", "A World of Flavours", "Explore Products"],
+    ar: ["المنتجات", "عالم من النكهات", "استكشف المنتجات"],
+    fr: ["Produits", "Un monde de saveurs", "Découvrir les produits"],
+    ru: ["Продукция", "Мир вкусов", "Посмотреть продукцию"],
   },
   {
     id: "trade",

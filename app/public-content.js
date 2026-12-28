@@ -4,6 +4,10 @@
  * The bundled editorial content is the approved fallback, never CMS drafts.
  */
 import { cache } from "react";
+import {projectCatalog,catalogModules,catalogTitle,catalogDescription,catalogTranslationReady} from "./catalog-content.js";
+import {loadNewsEditorial,projectNewsEditorial,isNewsPath} from "./news-content.js";
+import {buildFinalNavigation,NAV,MAIN_MENU_NAME} from "./final-navigation.js";
+import {manufacturingPaths,manufacturingLabels} from "./manufacturing-copy.js";
 import { companyProfile } from "./company-profile.js";
 import { brand, labels, families, products, homeFilms, routes, media, origin, url, information, notices, more } from "./data.js";
 import { articles } from "./articles.js";
@@ -14,7 +18,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const API_MEDIA = /^\/api\/v1\/media\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/$/i;
 const SLUG = /^[a-z0-9]+(?:[-_][a-z0-9]+)*$/;
 const PATH = /^[a-z0-9]+(?:[-_][a-z0-9]+)*(?:\/[a-z0-9]+(?:[-_][a-z0-9]+)*)*$/;
-const allowedModules = new Set(["Pages","Sections","Menus","Settings","Videos","Banners","Sliders","Products","Categories","Flavors","Packaging","Specifications","Factory","Production","Certificates","Articles","Media","Catalogs","SEO"]);
+const allowedModules = new Set(["Pages","Sections","Menus","Settings","Videos","Banners","Sliders","Products","Categories","Flavors","Packaging","Specifications","Factory","Production","Certificates","Articles","Media","Catalogs","SEO",...catalogModules]);
 const str = (v) => typeof v === "string" && v.trim() && v.length <= 20000 ? v.trim() : null;
 const object = (v) => v && typeof v === "object" && !Array.isArray(v);
 const list = (v) => Array.isArray(v) ? v : [];
@@ -140,7 +144,7 @@ async function loadFeed() {
 }
 
 /** Build only immutable, serializable render data; no global mutations. */
-export function projectPublicSite(records = [], manifest = null, connected = false) {
+export function projectPublicSite(records = [], manifest = null, connected = false, editorialFeed = {}) {
   records = records.filter(validRecord);
   const byModule = (m) => records.filter(r => r.module === m);
   const liveMedia = byModule("Media");
@@ -153,7 +157,9 @@ export function projectPublicSite(records = [], manifest = null, connected = fal
   const pageRecords = byModule("Pages").filter(r => publicPath(r.fields.path) !== null);
   const pages = Object.fromEntries(pageRecords.map(r => [r.fields.path, r]));
   const pageById = Object.fromEntries(pageRecords.map(r => [r.id, r.fields.path]));
-  const routeSet = new Set([...routes,...Object.keys(pages)]);
+  const routeSet = new Set([...routes,...Object.keys(pages),...manufacturingPaths,"cookie-settings"]);
+  const catalog=projectCatalog(records,mediaFor);
+  catalog.routes.forEach(path=>routeSet.add(path));
   const livePaths=new Set(Object.keys(pages));
   const settings = byModule("Settings")[0];
   const brandName = pair(settings?.fields.brand, rowName(settings,brand) || brand);
@@ -196,6 +202,10 @@ export function projectPublicSite(records = [], manifest = null, connected = fal
     productById[record.id] = "drinks/" + group + "/" + p.slug;
     routeSet.add(productById[record.id]); livePaths.add(productById[record.id]);
   }
+  for(const product of catalog.products){productById[product.id]=product.path;livePaths.add(product.path);}
+  for(const path of catalog.routes)if(path!=="products")livePaths.add(path);
+  const news=projectNewsEditorial(editorialFeed,{mediaFor,productById});
+  news.routes.forEach(path=>{routeSet.add(path);livePaths.add(path)});
   const normalizedArticles = articles.map(a => ({...a, image: media(a.image)}));
   for (const record of byModule("Articles").filter(r => slug(r.fields.slug))) {
     const f = record.fields;
@@ -274,7 +284,16 @@ export function projectPublicSite(records = [], manifest = null, connected = fal
     const title = pair(pages[""].fields.heading,rowName(pages[""],bundledHeading("",1)));
     for (const l of langs) films[0][l] = [films[0][l][0],title[l],films[0][l][2]];
   }
+  const menuRecords=byModule("Menus");
+  const finalNav=buildFinalNavigation({menuRecords,catalog,news,paths:[...routeSet]});
+  // The released frontend never exposes legacy demo catalogue/news when the API is temporarily down.
+  const finalMode=true;
+  if(finalMode){const second=films.find(f=>f.position===2);if(second&&second.id==="drinks")second.id="products";}
   function titleFor(path) {
+    if(catalog.routes.includes(path))return localized(l=>catalogTitle(catalog,path,l));
+    if(news.routes.includes(path))return news.titleFor(path);
+    if(path==="cookie-settings")return NAV[path];
+    if(manufacturingPaths.includes(path) && !pages[path])return localized(l=>manufacturingLabels[l]?.[path] || (path==="manufacturing-technology"?NAV.technology[l]:NAV[path][l]));
     if (pages[path]) return pair(pages[path].fields.heading,rowName(pages[path],bundledTitle(path)));
     const p = normalizedProducts.find(p=>"drinks/"+p.group+"/"+p.slug===path);
     if (p) return p.n;
@@ -302,10 +321,14 @@ export function projectPublicSite(records = [], manifest = null, connected = fal
     if(!rows.length&&r.fields.body)rows.push({heading:r,body:r.fields.body,media:r.fields.media});
     return rows.map((stage,i)=>({id:r.id+"-"+i,heading:pair(stage.heading,pair(stage.title,bundledHeading("production",i+1))),body:pair(stage.body,bundledBody("production",i+1)),image:mediaFor(stage.media)}));
   }).filter(s=>s.body);
-  const contacts = ["links","contacts","social"].flatMap(k=>list(settings?.fields[k])).filter(x=>object(x) && x.approved===true && str(x.url) && /^(https:\/\/[^\s]+|mailto:[^\s]+|tel:\+?[0-9]{6,20})$/i.test(x.url)).map(x=>({url:x.url,label:pair(x.label,{en:"Contact",ar:"تواصل",fr:"Contact",ru:"Контакты"})}));
+  const contacts = ["links","contacts"].flatMap(k=>list(settings?.fields[k])).filter(x=>object(x) && x.approved===true && str(x.url) && /^(https:\/\/[^\s]+|mailto:[^\s]+|tel:\+?[0-9]{6,20})$/i.test(x.url)).map(x=>({url:x.url,label:pair(x.label,{en:"Contact",ar:"تواصل",fr:"Contact",ru:"Контакты"})}));
   const seoRows = Object.fromEntries(byModule("SEO").filter(r=>publicPath(r.fields.path)!==null).map(r=>[r.fields.path,r]));
   const manifestPages = Object.fromEntries(list(manifest?.pages).filter(r=>object(r) && publicPath(r.path)!==null && pages[r.path]).map(r=>[r.path,r]));
   function translationReady(path,l){
+    if(catalog.routes.includes(path))return catalogTranslationReady(catalog,path,l);
+    if(news.routes.includes(path))return news.translationReady(path,l);
+    if(path==="cookie-settings")return true;
+    if(manufacturingPaths.includes(path)&&!pages[path])return true;
     if(l==="en"||l==="ar")return true;
     const field=(v,fallback)=>translatedField(v,fallback,l);
     const page=pages[path], dynamic=!routes.includes(path);
@@ -337,14 +360,14 @@ export function projectPublicSite(records = [], manifest = null, connected = fal
     }
     return !dynamic || (!!page && !!sectionRows.some(r=>genuine(r.fields.body,l)));
   }
-  return {translationReady,connected, brand:brandName, labels:localLabels, families:liveFamilies, categoryDescriptions, categoryImages, products:normalizedProducts, articles:normalizedArticles, films,
+  return {translationReady,connected,catalog,news,finalNav,finalMode, brand:brandName, labels:localLabels, families:liveFamilies, categoryDescriptions, categoryImages, products:normalizedProducts, articles:normalizedArticles, films,
     pageRecords:pages, sections,banners,sliders, pageFilms, menus,documents,production,contacts, seoRows,manifestPages,
     logo:mediaFor(settings?.fields.logo), routes:[...routeSet], livePaths:[...livePaths], titleFor, mediaFor};
 }
 
 export const getPublicSite = cache(async () => {
-  const result=await loadFeed();
-  return projectPublicSite(result.records,result.manifest,result.connected);
+  const [result,news]=await Promise.all([loadFeed(),loadNewsEditorial()]);
+  return projectPublicSite(result.records,result.manifest,result.connected,news);
 });
 
 export function pageContent(site,path,l) {
@@ -367,21 +390,26 @@ export function pageSeo(site,path,l) {
   } catch {}
   if (!site.routes.includes(canonical)) canonical=path;
   const manifestTitle=(l==="en"||l==="ar"||genuine(f.title,l)||genuine(row,l)||genuine(page?.fields.heading,l)||genuine(page,l))?str(manifest?.languages?.[l]?.title):null;
-  const title=manifestTitle || (row ? pair(f.title,rowName(row,bundledTitle(path)))?.[l] : null) || (page ? pair(page.fields.heading,rowName(page,bundledTitle(path)))?.[l] : null) || null;
+  const inactiveLegacyNews=site.finalMode&&!site.news?.active&&(path==="articles"||path.startsWith("articles/"));
+  const dynamicTitle=inactiveLegacyNews?NAV.news[l]:site.catalog?.routes.includes(path)?catalogTitle(site.catalog,path,l):site.news?.routes.includes(path)?(site.news.byPath[path]?.seoTitle?.[l]||site.news.titleFor(path)?.[l]):path==="cookie-settings"?NAV[path][l]:null;
+  const title=dynamicTitle || manifestTitle || (row ? pair(f.title,rowName(row,bundledTitle(path)))?.[l] : null) || (page ? pair(page.fields.heading,rowName(page,bundledTitle(path)))?.[l] : null) || null;
   const manifestDescription=(l==="en"||l==="ar"||genuine(f.description,l))?str(manifest?.languages?.[l]?.description):null;
   const client=companyProfile.pages[path];
   const imported=!client || !!page || !!row;
-  const description=currentNotice(path,l,(imported ? manifestDescription || (row ? pair(f.description,bundledBody(path))?.[l] : null) : null) || client?.description?.[l] || null);
+  const description=(inactiveLegacyNews?null:site.catalog?.routes.includes(path)?catalogDescription(site.catalog,path,l):site.news?.routes.includes(path)?site.news.descriptionFor(path,l):null)||currentNotice(path,l,(imported ? manifestDescription || (row ? pair(f.description,bundledBody(path))?.[l] : null) : null) || client?.description?.[l] || null);
   let image=site.mediaFor(f.socialImage) || site.mediaFor(row?.asset);
   if (!image) {
     try {image=site.mediaFor(new URL(manifest?.languages?.[l]?.socialImage).pathname);} catch {}
   }
   const preview=process.env.MIVAN_QA_PREVIEW === "1" || process.env.VERCEL_ENV === "preview";
-  const indexable=!preview && site.translationReady(path,l) && (routes.includes(path) || !!page) && path!=="trade/thank-you" && page?.fields.indexable!==false && f.indexable!==false && f.robots?.index!==false && manifest?.indexable!==false && canonical===path;
+  const isCatalog=site.catalog?.routes.includes(path), isNews=site.news?.routes.includes(path), isManufacturing=manufacturingPaths.includes(path);
+  const isLegacy=site.finalMode && (path==="production"||path==="quality"||path==="drinks"||path.startsWith("drinks/")||path==="articles"||path.startsWith("articles/"));
+  const eligible=(isCatalog ? (path!=="products"||site.catalog.menu.length>0) : isNews ? true : isManufacturing ? !!page : (routes.includes(path) || !!page || path==="cookie-settings"));
+  const indexable=!preview && !isLegacy && eligible && site.translationReady(path,l) && path!=="trade/thank-you" && page?.fields.indexable!==false && f.indexable!==false && f.robots?.index!==false && manifest?.indexable!==false && canonical===path;
   const follow=!preview && f.robots?.follow!==false && manifest?.robots?.follow!==false;
   const modified=manifest?.lastModified || row?.updatedAt || page?.updatedAt;
   return {title:!imported ? client.title[l]+" | MIVAN" : title,description,image,canonical,indexable,follow,lastModified:typeof modified==="string" && !Number.isNaN(Date.parse(modified)) ? modified : null,
-    explicit:!!page || !!row,
+    explicit:!!page || !!row || !!isCatalog || !!isNews || path==="cookie-settings",
     alternates:{...Object.fromEntries(langs.filter(lang=>site.translationReady(canonical,lang)).map(lang=>[lang,origin+url(lang,canonical)])),"x-default":origin+url("en",canonical)},
   };
 }

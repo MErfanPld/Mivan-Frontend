@@ -13,6 +13,11 @@ const endpoints = [
   ["auth/login", ["POST"]],
   ["auth/logout", ["POST"]],
   ["inquiries", ["POST"]],
+  ["editorial/(news|social)", ["GET", "HEAD"]],
+  ["admin/editorial/(social|settings)", ["GET", "PUT"]],
+  [`admin/editorial/articles/${UUID}`, ["GET", "PUT"]],
+  [`admin/editorial/articles/${UUID}/(approve|schedule)`, ["POST"]],
+  ["catalog/restricted-documents", ["GET", "HEAD"]],
   ["content", ["GET", "HEAD"]],
   ["schema", ["GET", "HEAD"]],
   ["seo/(manifest|sitemap\\.xml|robots\\.txt)", ["GET", "HEAD"]],
@@ -175,4 +180,5 @@ export const GET = proxy;
 export const HEAD = proxy;
 export const POST = proxy;
 export const PATCH = proxy;
+export const PUT = proxy;
 export const DELETE = proxy;

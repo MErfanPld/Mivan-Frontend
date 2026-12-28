@@ -1,14 +1,15 @@
+import {catalogModules} from "./catalog-content.js";
 // Browser adapter for the real Django REST API. Only server-issued session
 // grants count; no local data, local authentication, or fake persistence.
 export const groups = [
   "Pages", "Sections", "Menus", "Settings", "Videos", "Banners", "Sliders",
-  "Products", "Categories", "Flavors", "Packaging", "Specifications",
+  ...catalogModules, "Products", "Categories", "Flavors", "Packaging", "Specifications",
   "Factory", "Production", "Certificates", "Articles", "Media", "Catalogs",
   "Inquiries", "SEO", "Users", "Roles",
 ];
 export const GRANTS = [
   "content.read", "content.write", "content.publish",
-  "accounts.manage", "inquiries.manage", "media.upload",
+  "accounts.manage", "inquiries.manage", "media.upload", "catalog.restricted",
 ];
 
 export const accountModule = (module) => ["Users", "Roles"].includes(module);
@@ -87,7 +88,7 @@ function editablePayload(row) {
     throw new ApiError(400, "Fields must be a JSON object.");
   if (row.module === "Inquiries") {
     const { name, email, topic, language, message, notes = "", assignee = null } = fields;
-    return { name, email, topic, language, message, notes, assignee: assignee || null, status: row.status };
+    return { name, email, topic, language, message, notes, assignee: assignee || null, status: row.status }; // tradeDetails deliberately excluded (immutable verified snapshot).
   }
   return { module:row.module, en:row.en, ar:row.ar,
     ...(!accountModule(row.module)?{fr:row.fr||"",ru:row.ru||""}:{}),

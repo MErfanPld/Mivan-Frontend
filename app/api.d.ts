@@ -18,6 +18,7 @@ export type Inquiry = {
   message: string;
   topic: "contact" | "trade" | "distribution";
   language: "en" | "ar" | "fr" | "ru";
+  tradeDetails?: {companyName:string;position:string;countryMarket:string;businessType:string;phoneNumber:string;estimatedOrderQuantity:string;productId:string;skuId:string};
 };
 export type Session = { id:string; email:string; permissions:string[]; roles:string[] };
 export type Listing = { count:number; results:Entry[] };

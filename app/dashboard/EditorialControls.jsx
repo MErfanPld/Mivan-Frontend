@@ -1,0 +1,71 @@
+"use client";
+import {useContext,useEffect,useState} from "react";
+import {Locale} from "./ui";
+const LANGS=["en","ar","fr","ru"],PLATFORMS=["instagram","tiktok","snapchat","facebook","x"];
+const defaults=["summary","media","sources","relatedArticles","relatedProducts","share"];
+const labels={
+ editorial:["انتشار اخبار و بینش‌ها","News & Insights publishing","نشر الأخبار والرؤى"],
+ save:["ذخیره تنظیمات","Save settings","حفظ الإعدادات"],approved:["تأیید نسخه فعلی","Approve saved revision","اعتماد النسخة المحفوظة"],schedule:["زمان‌بندی انتشار","Schedule approved revision","جدولة نشر النسخة المعتمدة"],date:["تاریخ و زمان محلی انتشار","Local publication date and time","تاريخ ووقت النشر المحلي"],
+ category:["دسته خبری","News category","الفئة الإخبارية"],summary:["خلاصه مقاله","Article summary","ملخص المقال"],seoTitle:["عنوان سئو","SEO title","عنوان تحسين البحث"],seoDescription:["توضیحات سئو","SEO description","وصف تحسين البحث"],publishNow:["انتشار نسخه تأییدشده","Publish approved version","نشر النسخة المعتمدة"],media:["تصاویر و ویدیوهای مرتبط","Related media","وسائط ذات صلة"],sources:["منابع","Sources","المصادر"],relatedArticles:["مقالات مرتبط","Related articles","مقالات ذات صلة"],relatedProducts:["محصولات مرتبط","Related products","منتجات ذات صلة"],share:["اشتراک‌گذاری","Sharing","المشاركة"],social:["شبکه‌های اجتماعی","Social media","وسائل التواصل الاجتماعي"],active:["فعال","Active","نشط"],position:["ترتیب","Position","الترتيب"],add:["افزودن","Add","إضافة"],remove:["حذف","Remove","حذف"],link:["پیوند","Link","الرابط"],loading:["دریافت اطلاعات…","Loading…","جاري التحميل…"],ok:["در سرور ذخیره شد","Saved on server","تم الحفظ على الخادم"],dirty:["ابتدا پیش‌نویس مقاله را ذخیره کنید.","Save the article draft before approving it.","احفظ مسودة المقال أولاً."],approval:["نسخه تأییدشده","Approved version","النسخة المعتمدة"],scheduled:["زمان انتشار","Scheduled publication","وقت النشر المجدول"],status:["تنظیمات اخبار","News settings","إعدادات الأخبار"],ai:["سرویس‌های خارجی فقط به API محدود پیش‌نویس دسترسی دارند؛ انتشار نیازمند تأیید مدیر است.","External services use a limited draft API; publishing requires administrator approval.","الخدمات الخارجية لها واجهة محدودة للمسودات؛ يتطلب النشر موافقة المدير."],none:["—","—","—"]
+};
+function useLabels(){let {lang}=useContext(Locale);return k=>labels[k]?.[lang==="ar"?2:lang==="en"?1:0]||k;}
+async function req(path,method="GET",data){
+ const headers={Accept:"application/json"};
+ if(method!=="GET"){
+  const csrf=await fetch("/api/v1/auth/csrf/",{credentials:"same-origin",cache:"no-store"});
+  if(!csrf.ok)throw Error("Session or CSRF unavailable");
+  const token=(await csrf.json())?.token;if(!token)throw Error("CSRF unavailable");
+  headers["X-CSRFToken"]=token;headers["Content-Type"]="application/json";
+ }
+ const r=await fetch("/api/v1/admin/editorial/"+path,{method,headers,credentials:"same-origin",cache:"no-store",...(data===undefined?{}:{body:JSON.stringify(data)})});
+ const body=await r.json().catch(()=>({}));if(!r.ok)throw Error(body.detail||JSON.stringify(body));return body;
+}
+const unique=(a)=>[...new Set(a)];
+function Arrays({values=[],set,rows,name,disabled,contentLang}){
+ const L=useLabels();return <fieldset><legend>{L(name)}</legend>{values.map(id=><label key={id}><span dir="auto">{rows.find(r=>r.id===id)?.[contentLang]||id}</span><button type="button" disabled={disabled} onClick={()=>set(values.filter(x=>x!==id))}>{L("remove")}</button></label>)}<select value="" disabled={disabled} aria-label={L(name)} onChange={e=>e.target.value&&set(unique([...values,e.target.value]))}><option value="">{L("add")}</option>{rows.filter(r=>!values.includes(r.id)).map(r=><option key={r.id} value={r.id}>{r[contentLang]||r.en}</option>)}</select></fieldset>;
+}
+function ArticleControls({row,session,dirty,contentLang,references={},media=[],onRefresh}){
+ const L=useLabels(),permissions=session?.permissions||[],write=permissions.includes("content.write"),publish=permissions.includes("content.publish");
+ const [data,setData]=useState(null),[metaDirty,setMetaDirty]=useState(false),[categories,setCategories]=useState([]),[date,setDate]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
+ const path="articles/"+row.id+"/";
+ useEffect(()=>{let stale=false;setData(null);setMetaDirty(false);setError("");setNotice("");Promise.all([req(path),req("settings/")]).then(([a,b])=>{if(!stale){setData(a);setCategories(b.categories||[]);}}).catch(e=>!stale&&setError(e.message));return()=>{stale=true}},[row.id,row.version]);
+ const update=(k,v)=>{setMetaDirty(true);setData(x=>({...x,[k]:v}));};
+ const act=async(method,suffix="",body)=>{setBusy(true);setError("");setNotice("");try{const result=await req(path+suffix,method,body);setData(await req(path));setMetaDirty(false);setNotice(L("ok"));if(suffix==="schedule/"&&result.publishedAt&&onRefresh)await onRefresh();return result;}catch(e){setError(e.message)}finally{setBusy(false)}};
+ const editable=write&&!dirty;
+ const save=()=>act("PUT","",Object.fromEntries(["category","summary","seoTitle","seoDescription","relatedArticles","relatedProducts","media","sources","modules","revision"].map(k=>[k,data[k]])));
+ if(!data)return <section className="card block"><h2>{L("editorial")}</h2><p>{error||L("loading")}</p></section>;
+ const selected=contentLang||"en";
+ return <section className="card block"><h2>{L("editorial")}</h2>{dirty&&<p className="note">{L("dirty")}</p>}
+ <fieldset disabled={busy||!editable}><label>{L("category")}<select value={data.category||""} onChange={e=>update("category",e.target.value)}><option value="">{L("none")}</option>{categories.map(c=><option key={c.slug} value={c.slug}>{c.labels?.[selected]||c.slug}</option>)}</select></label>
+ <label>{L("summary")} · {selected.toUpperCase()}<textarea rows={4} value={data.summary?.[selected]||""} dir={selected==="ar"?"rtl":"ltr"} onChange={e=>update("summary",{...data.summary,[selected]:e.target.value})}/></label>
+ <label>{L("seoTitle")} · {selected.toUpperCase()}<input maxLength={160} value={data.seoTitle?.[selected]||""} dir={selected==="ar"?"rtl":"ltr"} onChange={e=>update("seoTitle",{...data.seoTitle,[selected]:e.target.value})}/></label><label>{L("seoDescription")} · {selected.toUpperCase()}<textarea rows={3} value={data.seoDescription?.[selected]||""} dir={selected==="ar"?"rtl":"ltr"} onChange={e=>update("seoDescription",{...data.seoDescription,[selected]:e.target.value})}/></label>
+ <Arrays name="media" values={data.media} set={v=>update("media",v)} rows={media} contentLang={selected}/>
+ <Arrays name="relatedArticles" values={data.relatedArticles} set={v=>update("relatedArticles",v)} rows={(references.Articles||[]).filter(r=>r.id!==row.id)} contentLang={selected}/>
+ <Arrays name="relatedProducts" values={data.relatedProducts} set={v=>update("relatedProducts",v)} rows={references.CatalogProducts||references.Products||[]} contentLang={selected}/>
+ <fieldset><legend>{L("sources")}</legend>{(data.sources||[]).map((s,i)=><div key={i}><input aria-label={L("sources")} value={s.label||""} onChange={e=>update("sources",data.sources.map((v,j)=>j===i?{...v,label:e.target.value}:v))}/><input aria-label={L("link")} type="url" value={s.url||""} onChange={e=>update("sources",data.sources.map((v,j)=>j===i?{...v,url:e.target.value}:v))}/><button type="button" onClick={()=>update("sources",data.sources.filter((_,j)=>j!==i))}>{L("remove")}</button></div>)}<button type="button" onClick={()=>update("sources",[...(data.sources||[]),{label:"",url:""}])}>{L("add")}</button></fieldset>
+ <fieldset><legend>{L("status")}</legend>{defaults.map(k=><label key={k} className="grant-option"><input type="checkbox" checked={data.modules?.[k]!==false} onChange={e=>update("modules",{...data.modules,[k]:e.target.checked})}/>{L(k)}</label>)}</fieldset>
+ <button type="button" className="secondary-action" onClick={save}>{L("save")}</button></fieldset>
+ <p>{L("approval")}: {data.approvedVersion??"—"}</p><p>{L("scheduled")}: {data.scheduledAt||"—"}</p>
+ {publish&&<fieldset disabled={busy||dirty||metaDirty}><button type="button" className="secondary-action" onClick={()=>act("POST","approve/",{version:row.version})}>{L("approved")}</button>
+ <button type="button" className="secondary-action" disabled={data.approvedVersion!==row.version} onClick={()=>act("POST","schedule/",{version:row.version,scheduledAt:new Date().toISOString()})}>{L("publishNow")}</button><label>{L("date")}<input type="datetime-local" value={date} onChange={e=>setDate(e.target.value)}/></label><button type="button" className="secondary-action" disabled={!date||!Number.isFinite(Date.parse(date))||Date.parse(date)<=Date.now()||data.approvedVersion!==row.version} onClick={()=>act("POST","schedule/",{version:row.version,scheduledAt:new Date(date).toISOString()})}>{L("schedule")}</button></fieldset>}
+ {notice&&<p role="status">{notice}</p>}{error&&<p role="alert" className="api-error" dir="auto">{error}</p>}</section>;
+}
+function SiteControls({session,contentLang}){
+ const L=useLabels(),grants=session?.permissions||[],write=grants.includes("content.publish"),socialWrite=grants.includes("accounts.manage"),[settings,setSettings]=useState(null),[social,setSocial]=useState(null),[socialVersion,setSocialVersion]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
+ useEffect(()=>{let stale=false;Promise.all([req("settings/"),req("social/")]).then(([a,b])=>{if(!stale){setSettings(a);setSocial(b.links||[]);setSocialVersion(b.version??null);}}).catch(e=>!stale&&setError(e.message));return()=>{stale=true}},[]);
+ const save=async(path,data)=>{setBusy(true);setError("");setNotice("");try{await req(path,"PUT",data);const [freshSettings,freshSocial]=await Promise.all([req("settings/"),req("social/")]);setSettings(freshSettings);setSocial(freshSocial.links||[]);setSocialVersion(freshSocial.version??null);setNotice(L("ok"));}catch(e){setError(e.message)}finally{setBusy(false)}};
+ const selected=contentLang||"en";
+ if(!settings||!social)return <section className="card block"><h2>{L("status")}</h2><p>{error||L("loading")}</p></section>;
+ return <><section className="card block"><h2>{L("status")}</h2><fieldset disabled={busy||!write}><label className="grant-option"><input type="checkbox" checked={settings.active===true} onChange={e=>setSettings(s=>({...s,active:e.target.checked}))}/>{L("active")}</label>
+ {settings.categories?.map((c,i)=><fieldset key={c.slug}><legend>{c.slug}</legend><input aria-label={L("position")} type="number" value={c.position} onChange={e=>setSettings(s=>({...s,categories:s.categories.map((x,j)=>i===j?{...x,position:Number(e.target.value)}:x)}))}/>{LANGS.map(l=><label key={l}>{l.toUpperCase()}<input aria-label={l} dir={l==="ar"?"rtl":"ltr"} value={c.labels?.[l]||""} onChange={e=>setSettings(s=>({...s,categories:s.categories.map((x,j)=>i===j?{...x,labels:{...x.labels,[l]:e.target.value}}:x)}))}/></label>)}<label className="grant-option"><input type="checkbox" checked={c.active!==false} onChange={e=>setSettings(s=>({...s,categories:s.categories.map((x,j)=>i===j?{...x,active:e.target.checked}:x)}))}/>{L("active")}</label></fieldset>)}
+ <button type="button" className="secondary-action" onClick={()=>save("settings/",{active:settings.active,categories:settings.categories,...(settings.version!=null?{version:settings.version}:{})})}>{L("save")}</button></fieldset><p className="note">{L("ai")}</p></section>
+ <section className="card block"><h2>{L("social")}</h2><fieldset disabled={busy||!socialWrite}>{social.map((s,i)=><fieldset key={i}><legend>{s.platform}</legend><label>{L("link")}<input type="url" placeholder="https://" value={s.url||""} onChange={e=>setSocial(v=>v.map((x,j)=>i===j?{...x,url:e.target.value}:x))}/></label>
+ <label>{L("position")}<input type="number" value={s.position} onChange={e=>setSocial(v=>v.map((x,j)=>i===j?{...x,position:Number(e.target.value)}:x))}/></label><label className="grant-option"><input type="checkbox" checked={s.active===true} onChange={e=>setSocial(v=>v.map((x,j)=>i===j?{...x,active:e.target.checked}:x))}/>{L("active")}</label><button type="button" onClick={()=>setSocial(v=>v.filter((_,j)=>i!==j))}>{L("remove")}</button></fieldset>)}
+ <select aria-label={L("add")} value="" onChange={e=>e.target.value&&setSocial(v=>[...v,{platform:e.target.value,url:"",position:v.length+1,active:false}])}><option value="">{L("add")}</option>{PLATFORMS.filter(p=>!social.some(s=>s.platform===p)).map(p=><option key={p}>{p}</option>)}</select><button type="button" className="secondary-action" onClick={()=>save("social/",{links:social,...(socialVersion!=null?{version:socialVersion}:{})})}>{L("save")}</button></fieldset>
+ {notice&&<p role="status">{notice}</p>}{error&&<p role="alert" className="api-error" dir="auto">{error}</p>}</section></>;
+}
+export default function EditorialControls({row,section,session,dirty,contentLang,references,media,onRefresh}){
+ if(section==="Articles"&&row?.id)return <ArticleControls {...{row,session,dirty,contentLang,references,media,onRefresh}}/>;
+ if(section==="Settings")return <SiteControls {...{session,contentLang}}/>;
+ return null;
+}

@@ -4,6 +4,7 @@ import { Locale } from "./ui";
 import { GRANTS } from "../api";
 import { CONTENT_LANGUAGES, localizedMap, expandLocalizedFields } from "./translations";
 import { optionalFields, arrayItem, labelKeys } from "./fieldSchemas";
+import {catalogRelation,catalogChoices,catalogNumericFields} from "./catalogSchemas.js";
 const choices={language:CONTENT_LANGUAGES,topic:["contact","trade","distribution"],location:["header","footer"],type:["website","email","phone","instagram","facebook","linkedin","youtube","whatsapp","x","tiktok"]};
 const lockedMediaFields=new Set(["mediaId","storageKey","mime","bytes","width","height","duration","derivatives","verified","checksum"]);
 function safeJson(text){try{return JSON.parse(text);}catch{return {};}}
@@ -46,14 +47,14 @@ function Fields({value,set,path=[],options,labelOverride}){
   }
   const ancestor=path.at(-2);
   const prop=typeof key==="number"?ancestor:key;
-  const linkModule=prop==="group"&&module==="Products"?"Categories":
+  const linkModule=catalogRelation(module,prop)|| (prop==="group"&&module==="Products"?"Categories":
     ["product","products"].includes(prop)?"Products":
     prop==="factory"?"Factory":
     prop==="page"?"Pages":
     prop==="parent"&&module==="Menus"?"Menus":
     prop==="sections"&&module==="Pages"?"Sections":
     (prop==="pack"&&module==="Specifications"||prop==="packs"&&module==="Products")?"Packaging":
-    ["media","image","pdf","logo","desktop","mobile","poster","mobilePoster","socialImage"].includes(prop)?"Media":null;
+    ["media","image","pdf","logo","desktop","mobile","poster","mobilePoster","socialImage"].includes(prop)?"Media":null);
   if((typeof value==="string"||value===null)&&linkModule&&references[linkModule]?.length){
     const rows=references[linkModule];
     const ids=rows.map(row=>row.id);
@@ -76,6 +77,7 @@ function Fields({value,set,path=[],options,labelOverride}){
       {!fixed&&<button type="button" onClick={()=>set([...value,arrayItem(module,path)])}>{t("add")}</button>}
     </fieldset>;
   }
+  if(module==="Inquiries"&&key==="tradeDetails")return <fieldset disabled><legend>{t("tradeDetails")}</legend><pre className="json" dir="auto">{JSON.stringify(value,null,2)}</pre></fieldset>;
   if(value&&typeof value==="object")return <fieldset><legend>{title}</legend>
     {module==="Settings"&&key==="labels"&&<label>{t("addLabel")}<select value="" onChange={event=>{
       const name=event.target.value;if(name)set(Object.fromEntries(CONTENT_LANGUAGES.map(l=>[l,{...(value[l]||{}),[name]:""}])));
@@ -85,13 +87,15 @@ function Fields({value,set,path=[],options,labelOverride}){
   if(typeof value==="boolean")return <label className="grant-option">
     <input type="checkbox" checked={value} onChange={e=>set(e.target.checked)}/>{title}
   </label>;
+  const catalogSelection=path.at(-2)==="modules"?(["ingredients","nutrition","allergens","warnings"].includes(key)?["auto","show"]:["auto","show","hide"]):catalogChoices[key];
+  if(catalogSelection&&module.startsWith("Catalog"))return <label>{title}<select value={value||catalogSelection[0]} onChange={e=>set(e.target.value)}>{catalogSelection.map(x=><option key={x} value={x}>{t(x)}</option>)}</select></label>;
   if(choices[key]&&(key!=="type"||module==="Settings")&&(key!=="topic"||module==="Inquiries")&&(!value||choices[key].includes(value)))return <label>{title}<select value={value} onChange={e=>set(e.target.value)}>
     {choices[key].map(item=><option key={item} value={item}>{t(item)}</option>)}
   </select></label>;
   // Null facts remain unknown unless the editor explicitly enters data.
   if(value===null&&["nutrition","ingredients","servingBasis"].includes(key))
     return <div><label>{title}<input readOnly value="—"/></label><button type="button" onClick={()=>set(key==="ingredients"?{en:"",ar:"",fr:"",ru:""}:key==="nutrition"?{servingBasis:{value:null,unit:""},nutrients:[]}:{value:null,unit:""})}>{t("enterVerifiedData")}</button></div>;
-  const optionalNumber=value===null&&["value","size","duration"].includes(key);
+  const optionalNumber=value===null&&["value","size","duration",...catalogNumericFields].includes(key);
   const props={dir:path.includes("ar")?"rtl":path.some(k=>CONTENT_LANGUAGES.includes(k))?"ltr":"auto",
     lang:path.find(k=>CONTENT_LANGUAGES.includes(k)),value:value??"",
     onChange:e=>set(typeof value==="number"||optionalNumber?e.target.value===""?null:Number(e.target.value):key==="assignee"&&!e.target.value?null:e.target.value)};

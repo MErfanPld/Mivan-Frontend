@@ -34,6 +34,14 @@ export function RefinedRangeLinks({ l, site }) {
 
 export function CompleteCollection({ l, exclude, title, site }) {
   const L=site?.labels?.[l] || labels[l];
+  if(site?.finalMode){
+    const approved=site.catalog?.products||[];
+    return <section className="complete-collection center">
+      <p className="eyebrow">MIVAN</p><h2>{title || choose(l,"Explore Products","استكشف المنتجات","Explorer les produits","Посмотреть продукцию")}</h2>
+      {approved.length>0&&<div className="collection-shelf">{approved.filter(p=>p.id!==exclude).map(p=><a className="shelf-card" key={p.id} href={url(l,p.path)}>{(p.media?.[0]||p.skus?.[0]?.media?.[0])&&<img src={p.media?.[0]||p.skus[0].media[0]} alt="" loading="lazy"/>}<span>{p.name[l]||p.name.en}</span></a>)}</div>}
+      <a className="button outlined complete-collection-link" href={url(l,"products")}>{L.all}</a>
+    </section>;
+  }
   const featured = (site?.products || products).filter(
     (p) => p.slug !== exclude && p.slug !== exclude?.slug,
   );

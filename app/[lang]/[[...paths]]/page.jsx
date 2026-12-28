@@ -10,7 +10,14 @@ import {
 import { CompleteCollection, RefinedRangeLinks, ProductLifestyle } from "../../Collection";
 import { copy, pages, taste, familyImage } from "../../editorial";
 import { more, homeFilms, information, origin, notices } from "../../data";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
+import FinalNavigation from "../../FinalNavigation";
+import ProductCatalog from "../../ProductCatalog";
+import {Manufacturing} from "../../Manufacturing";
+import {manufacturingPaths} from "../../manufacturing-copy";
+import {NewsInsights,SocialLinks} from "../../NewsInsights";
+import {NAV} from "../../final-navigation";
+import CookieSettings from "../../CookieSettings";
 import { Navigation, Language, Film, ProductGallery } from "../../interactions";
 import {
   base,
@@ -49,6 +56,7 @@ function buttons(l,site) {
   ];
 }
 function titleFor(l, r, site) {
+  if(site.catalog?.routes.includes(r)||site.news?.routes.includes(r)||manufacturingPaths.includes(r)||r==="cookie-settings")return site.titleFor(r)?.[l]||NAV[r]?.[l]||"MIVAN";
   if (companyProfile.pages[r] && !site.pageRecords[r])return companyProfile.pages[r].title[l];
   if(site?.pageRecords[r] || site?.products.some(p=>"drinks/"+p.group+"/"+p.slug===r) || site?.articles.some(a=>"articles/"+a.slug===r) || (r.startsWith("drinks/") && site?.families[r.replace(/^drinks\//,"")])) return site.titleFor(r)[l];
   if (pages[r]) return pages[r].title[l];
@@ -81,18 +89,20 @@ export async function generateMetadata({ params }) {
   const title = seo.title || titleFor(lang,r,site) + " | Golden Wave";
   const canonical = origin + url(lang, seo.canonical);
   const a=site.articles.find(x=>r==="articles/"+x.slug);
+  const newsArticle=site.news?.byPath[r];
+  const catalogProduct=site.catalog?.nodes[r]?.kind==="product"?site.catalog.nodes[r]:null;
   const p=site.products.find(x=>r==="drinks/"+x.group+"/"+x.slug);
   const description=r==="trade/thank-you" ? copy.inbox[lang] :
     seo.description || current.body || a?.[lang].intro || p?.desc[lang] || information(lang,r)?.[2] || title+" · "+site.brand[lang];
-  const image=seo.image || current.image || a?.image || productImage(p) || m("mivan-original-editorial.webp");
+  const image=seo.image || current.image || newsArticle?.image || catalogProduct?.media?.[0] || catalogProduct?.skus?.[0]?.media?.[0] || a?.image || productImage(p) || m("mivan-original-editorial.webp");
   return {
     robots:{index:seo.indexable,follow:seo.follow},
     title,description,
     alternates:{canonical,languages:seo.alternates},
-    openGraph:{title,description,url:canonical,type:a?"article":"website",images:image?[origin+image]:[]},
+    openGraph:{title,description,url:canonical,type:a||newsArticle?"article":"website",images:image?[origin+image]:[]},
   };
 }
-function FeatureCards({ l }) {
+function FeatureCards({ l,site }) {
   return (
     <div className="feature-grid">
       {[
@@ -104,13 +114,13 @@ function FeatureCards({ l }) {
             "Meet the company behind Mivan.", "تعرّف على الشركة التي تقف وراء ميوان.", "Découvrez l’entreprise à l’origine de Mivan.", "Познакомьтесь с компанией, стоящей за Mivan."),
         ],
         [
-          "production",
+          "manufacturing-technology",
           "film-trade.webp",
           pick(l, "Production", "الإنتاج", "Production", "Производство"),
           pick(l, "From flavour to bottle.", "من النكهة إلى العبوة.", "De la saveur à la bouteille.", "От вкуса до бутылки."),
         ],
         [
-          "drinks",
+          "products",
           "mivan-citrus-editorial.webp",
           pick(l, "The collection", "مجموعة ميوان", "La collection", "Коллекция"),
           pick(l, "Find a drink to explore.", "اختر مشروباً لاكتشافه.", "Trouvez une boisson à découvrir.", "Найдите напиток, который хотите открыть для себя."),
@@ -168,7 +178,7 @@ function Home({ l,site }) {
       </div>
       <section className="section center" id="explore">
         <h2 className="eyebrow">{site.labels[l].other}</h2>
-        <FeatureCards l={l} />
+        <FeatureCards l={l} site={site}/>
       </section>
     </>
   );
@@ -300,16 +310,7 @@ function Info({ l, route,site }) {
         <p>{current.body || x[2]}</p>
         {route === "gallery" ? (
           <div className="portfolio">
-            {site.products.map((p) => (
-              <a
-                key={p.slug}
-                href={productURL(l, p)}
-                style={{ "--tone": p.color }}
-              >
-                {productImage(p) && <img src={productImage(p)} alt="" loading="lazy" />}
-                <span>{p.n[l]}</span>
-              </a>
-            ))}
+            {site.catalog.products.map(p=><a key={p.id} href={url(l,p.path)}>{(p.media[0]||p.skus[0]?.media[0])&&<img alt="" src={p.media[0]||p.skus[0].media[0]} loading="lazy"/>}<span>{p.name[l]||p.name.en}</span></a>)}
             <a href={url(l, "experience")}>{copy.experience[l]}</a>
           </div>
         ) : (
@@ -396,64 +397,28 @@ function Journal({ l, article,site,path }) {
     </article>
   );
 }
-function Utility({ l, route,site }) {
-  const current=pageContent(site,route,l), routes=site.routes,L=site.labels[l];
-  return (
-    <section className={"section utility " + route}>
-      <h1 className="eyebrow">{titleFor(l, route,site)}</h1>
-      {route === "sitemap" ? (
-        <nav className="sitemap-tree" aria-label={titleFor(l, route,site)}>
-          <ul>
-            <li><a href={url(l)}>{copy.home[l]}</a></li>
-            {routes.filter((r) => r && r !== "sitemap" && !r.includes("/")).map((r) => {
-              const children = routes.filter((child) => child.startsWith(r + "/") && child.slice(r.length + 1).split("/").length === 1);
-              return <li key={r}>
-                <a href={url(l, r)}>{titleFor(l, r,site)}</a>
-                {children.length > 0 && <ul>{children.map((child) => {
-                  const nested = routes.filter((k) => k.startsWith(child + "/") && k.slice(child.length + 1).split("/").length === 1);
-                  return <li key={child}>
-                    <a href={url(l, child)}>{titleFor(l, child,site)}</a>
-                    {nested.length > 0 && <ul>{nested.map((k) => <li key={k}><a href={url(l, k)}>{titleFor(l, k,site)}</a></li>)}</ul>}
-                  </li>;
-                })}</ul>}
-              </li>;
-            })}
-          </ul>
-        </nav>
-      ) : (
-        <>
-          <p>{current.body || pick(l, ...notices[route])}</p>
-          <h2>{copy[route][l]}</h2>
-          <p>{copy[route + "Note"][l]}</p>
-          <h2>{L.contact}</h2>
-          <a href={url(l, "contact")}>{site.brand[l]}</a>
-        </>
-      )}
-    </section>
-  );
+function Utility({l,route,site}) {
+  const current=pageContent(site,route,l), L=site.labels[l];
+  const publicRoutes=site.routes.filter(p=>p&&p!=="sitemap"&&p!=="trade/thank-you"&&!(site.finalMode&&(p==="drinks"||p.startsWith("drinks/")||p==="articles"||p.startsWith("articles/"))));
+  const childPaths=parent=>publicRoutes.filter(p=>(parent?p.startsWith(parent+"/"):true)&&p.slice(parent?parent.length+1:0).split("/").length===1);
+  function tree(parent){const children=childPaths(parent);return children.length?<ul>{children.map(p=><li key={p}><a href={url(l,p)}>{titleFor(l,p,site)}</a>{tree(p)}</li>)}</ul>:null;}
+  return <section className={"section utility "+route}><h1 className="eyebrow">{NAV[route]?.[l]||titleFor(l,route,site)}</h1>
+  {route==="sitemap"?<nav className="sitemap-tree" aria-label={titleFor(l,route,site)}><ul><li><a href={url(l)}>{copy.home[l]}</a></li></ul>{tree("")}</nav>:<><p>{current.body||pick(l,...notices[route])}</p><h2>{copy[route][l]}</h2><p>{copy[route+"Note"][l]}</p><h2>{L.contact}</h2><a href={url(l,"contact")}>{site.brand[l]}</a></>}
+  </section>;
 }
-function Footer({ l, path,site }) {
-  const cms=site.menus.footer;
-  const main=buttons(l,site), extras=[...more(l),["experience",copy.experience[l]]], legal=["privacy","terms","cookies","sitemap"];
-  const fromCms=(keys)=>cms.filter(item=>keys.includes(item.path)).map(item=>[item.path,item.title[l]]);
-  const footMain=cms ? fromCms(main.map(x=>x[0])) : main;
-  const footExtra=cms ? cms.filter(item=>!main.some(x=>x[0]===item.path) && !legal.includes(item.path)).map(item=>[item.path,item.title[l]]) : extras;
-  for(const path of ["company-profile","careers","business-partnerships"]) if(!footExtra.some(x=>x[0]===path))footExtra.push([path,companyProfile.pages[path].title[l]]);
-  const footLegal=cms ? fromCms(legal) : legal.map(k=>[k,titleFor(l,k,site)]);
-  return (
-    <footer className="public-footer">
-      <img src={site.logo || m("mivan-crest.webp")} alt={site.brand[l]} width="78" height="78" />
-      <a href="#top" className="up" aria-label={pick(l,"Back to top", "إلى الأعلى", "Retour en haut", "Вернуться наверх")}></a>
-      <div className="foot-main">
-        {footMain.map(([k,v])=><a key={k} href={url(l,k)}>{v}</a>)}
-        <Language l={l} paths={path} footer localLabels={site.labels}/>
-      </div>
-      <div className="foot-extra">{footExtra.map(([k,v])=><a key={k} href={url(l,k)}>{v}</a>)}</div>
-      <div className="foot-sub">{footLegal.map(([k,v])=><a key={k} href={url(l,k)}>{v}</a>)}</div>
-      {site.contacts.length>0 && <div className="foot-extra">{site.contacts.map((item,i)=><a key={i} href={item.url}>{item.label[l]}</a>)}</div>}
-      <small>{site.brand[l]}</small>
-    </footer>
-  );
+function Footer({l,path,site}) {
+  const main=site.finalNav.main, legal=site.finalNav.legal;
+  const useful=main.flatMap(n=>n.children||[]).filter(n=>n.path!=="products"&&n.path!=="news"&&!n.path.startsWith("products/")&&!n.path.startsWith("news/"));
+  const seen=new Set(), extras=useful.filter(n=>!seen.has(n.path)&&(seen.add(n.path),true));
+  return <footer className="public-footer">
+    <img src={site.logo||m("mivan-crest.webp")} alt={site.brand[l]} width="78" height="78"/>
+    <a href="#top" className="up" aria-label={pick(l,"Back to top","إلى الأعلى","Retour en haut","Вернуться наверх")}/>
+    <div className="foot-main">{main.map(n=><a key={n.path} href={url(l,n.path)}>{n.title[l]||n.title.en}</a>)}<Language l={l} paths={path} footer localLabels={site.labels}/></div>
+    <div className="foot-extra">{extras.map(n=><a key={n.path} href={url(l,n.path)}>{n.title[l]||n.title.en}</a>)}</div>
+    <div className="foot-sub">{legal.map(n=><a key={n.path} href={url(l,n.path)}>{n.title[l]||n.title.en}</a>)}<a href={url(l,"sitemap")}>{NAV.sitemap[l]}</a></div>
+    <SocialLinks l={l} links={site.news?.links||[]}/>
+    {site.contacts.length>0&&<div className="foot-extra">{site.contacts.map((item,i)=><a key={i} href={item.url}>{item.label[l]}</a>)}</div>}<small>{site.brand[l]}</small>
+  </footer>;
 }
 export default async function Page({ params }) {
   const { lang: l, paths } = await params;
@@ -461,30 +426,46 @@ export default async function Page({ params }) {
   if (!["en","ar","fr","ru"].includes(l)) notFound();
   const site = await getPublicSite();
   if (!site.routes.includes(path)) notFound();
+  // Old URLs stay usable through canonical redirects instead of exposing the
+  // legacy demonstration catalogue or draft news on the new website.
+  if(site.finalMode && (path==="production"||path==="quality"))permanentRedirect(url(l,path==="production"?"manufacturing-technology":"quality-certifications"));
+  if(site.finalMode && (path==="drinks"||path.startsWith("drinks/"))) {
+    const oldSlug=path.split("/").at(-1);
+    const match=site.catalog.products.find(x=>x.path.endsWith("/product/"+oldSlug));
+    permanentRedirect(url(l,match?.path||"products"));
+  }
+  if(site.finalMode && (path==="articles"||path.startsWith("articles/"))&&site.news.active) {
+    const oldSlug=path.split("/").at(-1), match=site.news.articles.find(a=>a.slug===oldSlug);
+    permanentRedirect(url(l,match?.path||"news"));
+  }
   const p = site.products.find(x=>path==="drinks/"+x.group+"/"+x.slug);
   const article = site.articles.find(x=>path==="articles/"+x.slug);
   const group = path.startsWith("drinks/") && path.split("/").length===2 && site.families[path.split("/")[1]] ? path.split("/")[1] : null;
   const journal = path==="articles" || !!article;
   const utility=["privacy","terms","cookies","sitemap"].includes(path);
+  const newCatalog=site.catalog.routes.includes(path), newNews=site.news.routes.includes(path), manufacturing=manufacturingPaths.includes(path), cookies=path==="cookie-settings";
+  const legacyNews=site.finalMode && journal && !site.news.active;
+  const dedicated=newCatalog||newNews||manufacturing||cookies||legacyNews;
   const generic = !routes.includes(path) && !p && !article && !group;
-  let view = !path ? <Home l={l} site={site}/> : p ? <Product l={l} p={p} site={site} path={path}/> :
+  let view = !path ? <Home l={l} site={site}/> : newCatalog ? <ProductCatalog l={l} catalog={site.catalog} path={path}/> : newNews ? <NewsInsights l={l} path={path} site={site}/> : manufacturing ? <Manufacturing l={l} path={path} site={site}/> : cookies ? <CookieSettings l={l}/> : legacyNews ? <section className="section utility"><h1>{NAV.news[l]}</h1><p>{pick(l,"Further information will be available once reviewed.","ستتاح المزيد من المعلومات بعد مراجعتها.","Les informations seront disponibles après validation.","Информация появится после проверки.")}</p></section> : p ? <Product l={l} p={p} site={site} path={path}/> :
     path==="drinks" || group ? <Products l={l} group={group} site={site}/> :
     journal ? <Journal l={l} article={article} site={site} path={path}/> :
     utility ? <Utility l={l} route={path} site={site}/> : <Info l={l} route={path} site={site}/>;
   const seo=pageSeo(site,path,l);
-  const image=productImage(p) || article?.image;
+  const catalogProduct=site.catalog.nodes[path]?.kind==="product"?site.catalog.nodes[path]:null, newsArticle=site.news.byPath[path];
+  const image=catalogProduct?.media?.[0]||catalogProduct?.skus?.[0]?.media?.[0]||newsArticle?.image||productImage(p)||(!legacyNews&&article?.image);
   return <>
-    <Navigation l={l} paths={path}
-      siteNav={{labels:site.labels,families:site.families,products:site.products.map(({slug,group,n})=>({slug,group,n})),brand:site.brand,logo:site.logo,menu:site.menus.header}}
-      light={!!p || utility || !!article || !!group || generic || (path!=="story" && !!companyProfile.pages[path]) || ["contact","trade/export"].includes(path)}/>
+    <FinalNavigation l={l} paths={path}
+      siteNav={{labels:site.labels,brand:site.brand,logo:site.logo,tree:site.finalNav.main}}
+      light={dedicated || !!p || utility || !!article || !!group || generic || (path!=="story" && !!companyProfile.pages[path]) || ["contact","trade/export"].includes(path)}/>
     <main data-route={path || "home"} data-api-connected={site.connected ? "true" : "false"} data-content-source={site.livePaths.includes(path) ? "published-api" : "bundled-fallback"}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify({
-        "@context":"https://schema.org","@type":p?"Product":article?"Article":path?"WebPage":"Organization",
-        name:path?titleFor(l,path,site):site.brand[l],headline:article?.[l].title,
+        "@context":"https://schema.org","@type":p||catalogProduct?"Product":(!legacyNews&&article)||newsArticle?"Article":path?"WebPage":"Organization",
+        name:path?titleFor(l,path,site):site.brand[l],headline:newsArticle?.content[l].title||(!legacyNews?article?.[l].title:undefined),
         image:image?origin+image:undefined,url:origin+url(l,seo.canonical),
       }).replaceAll("<","\\u003c")}}/>
       {view}
-      {path!=="trade/thank-you" && !companyProfile.pages[path] && <PublishedBlocks l={l} site={site} path={path} skipFirst={["story","production","trade","quality","contact","experience","trade/distribution","trade/export","drinks","catalogs","gallery","privacy","terms","cookies"].includes(path) || !!p || !!article || !!group || generic}/>}
+      {!dedicated && path!=="trade/thank-you" && !companyProfile.pages[path] && <PublishedBlocks l={l} site={site} path={path} skipFirst={["story","production","trade","quality","contact","experience","trade/distribution","trade/export","drinks","catalogs","gallery","privacy","terms","cookies"].includes(path) || !!p || !!article || !!group || generic}/>}
     </main>
     <Footer l={l} path={path} site={site}/>
   </>;

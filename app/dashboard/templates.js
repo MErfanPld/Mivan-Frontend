@@ -1,6 +1,8 @@
 // Initial blank forms (not sample entries). The backend validates every field.
+import {catalogTemplates} from "./catalogSchemas.js";
 const translated=()=>({en:"",ar:"",fr:"",ru:""});
 export const templates = {
+  ...catalogTemplates,
   Pages: { path:"", sections:[], indexable:false },
   Settings: { brand:translated(), logo:"", contacts:[] },
   Categories: { slug:"", position:1, description:translated() },
