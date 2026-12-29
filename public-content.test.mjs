@@ -118,3 +118,21 @@ test("manufacturing body is bilingual, optional published section video, untrans
  assert.equal(pageSeo(site,"manufacturing-technology","ru").indexable,false);
  assert.equal(projectPublicSite(rows.slice(1),null,true).sections["manufacturing-technology"][0].video,null);
 });
+
+test("every locale has a linked Coming Soon news landing without legacy CMS or draft leakage",()=>{
+ const records=[
+   r(101,"Pages",{path:"news",heading:pair("Old News","الأخبار القديمة"),sections:[id(102)]}),
+   r(102,"Sections",{path:"news",page:id(101),position:1,body:pair("Old sample news","نموذج قديم")})
+ ];
+ const site=projectPublicSite(records,null,true,{news:{active:false,categories:[],articles:[]}});
+ assert.deepEqual(site.finalNav.main.map(x=>x.path),["story","products","manufacturing-technology","news"]);
+ assert.deepEqual(site.finalNav.main.at(-1).children,[]);
+ for(const l of ["en","ar","fr","ru"]){
+   assert.ok(site.finalNav.main.at(-1).title[l]);
+   assert.equal(contentReady(site,"news",l),false);
+   const seo=pageSeo(site,"news",l);
+   assert.equal(seo.indexable,false);
+   assert.equal(seo.description,pendingCopy[l]);
+   assert.notEqual(seo.title,"Old News");
+ }
+});

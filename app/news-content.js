@@ -76,8 +76,10 @@ export function projectNewsEditorial(feed={}, {mediaFor=()=>null,productById={}}
   const links=normalizeSocialLinks(feed?.social?.links);
   const active=activeFlag&&articles.length>0;
   const routes=active?[newsRoot,...categories.map(x=>"news/category/"+x.slug),...articles.map(x=>x.path)]:[];
-  const byPath=Object.fromEntries(articles.map(a=>[a.path,a]));
-  const categoryAt=path=>categories.find(c=>path==="news/category/"+c.slug);
+  const visibleArticles=active?articles:[];
+  const visibleCategories=active?categories:[];
+  const byPath=Object.fromEntries(visibleArticles.map(a=>[a.path,a]));
+  const categoryAt=path=>visibleCategories.find(c=>path==="news/category/"+c.slug);
   const titleFor=path=>byPath[path]?Object.fromEntries(newsLanguages.map(l=>[l,byPath[path].content[l].title])):categoryAt(path)?.labels||Object.fromEntries(newsLanguages.map(l=>[l,newsLabels[l].news]));
-  return {active,categories,articles,links,routes,byPath,categoryAt,titleFor,descriptionFor:(p,l)=>byPath[p]?.seoDescription?.[l]||byPath[p]?.summary?.[l]||byPath[p]?.content?.[l]?.intro||null,translationReady:(p,l)=>byPath[p]?byPath[p].translated[l]:true};
+  return {active,categories:visibleCategories,articles:visibleArticles,links,routes,byPath,categoryAt,titleFor,descriptionFor:(p,l)=>byPath[p]?.seoDescription?.[l]||byPath[p]?.summary?.[l]||byPath[p]?.content?.[l]?.intro||null,translationReady:(p,l)=>byPath[p]?byPath[p].translated[l]:true};
 }

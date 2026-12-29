@@ -56,7 +56,7 @@ function configured(rows,name,defaults,{resolvePath,canExtend,titleFor}={}){
 }
 export function buildFinalNavigation({menuRecords=[],catalog,news,paths=[],pageById={},approvedPaths=[],titleFor}){
   const allowed=new Set(paths),approved=new Set(approvedPaths);
-  const hiddenNews=p=>!news?.active&&(p==='news'||p.startsWith('news/'));
+  const hiddenNews=p=>!news?.active&&p.startsWith('news/');
   const excludedHeader=p=>p===''||LEGAL_PATHS.includes(p)||p==='where-to-buy'||p.startsWith('where-to-buy/')||p==='trade/thank-you'||p==='articles'||p.startsWith('articles/')||p==='drinks'||p.startsWith('drinks/')||p==='quality'||p==='production';
   const valid=nodes=>nodes.filter(n=>allowed.has(n.path)&&!hiddenNews(n.path)).map(n=>({...n,children:valid(n.children||[])}));
   const options={resolvePath:x=>pageById[x?.page],canExtend:p=>allowed.has(p)&&approved.has(p)&&!excludedHeader(p)&&!hiddenNews(p),titleFor};
@@ -64,6 +64,8 @@ export function buildFinalNavigation({menuRecords=[],catalog,news,paths=[],pageB
   const manufacturing=valid(configured(menuRecords,MANUFACTURING_MENU_NAME,defaultRows(MANUFACTURING_PATHS,{'manufacturing-technology':NAV.technology}),options));
   const newsChildren=news?.active?valid((news.categories||[]).map(c=>item('news/category/'+c.slug,c.labels))):[];
   const raw=configured(menuRecords,MAIN_MENU_NAME,defaultRows(MAIN_PATHS),options);
+  // The landing link is always public, even before editorial publication.
+  if(!raw.some(n=>n.path==='news'))raw.push(item('news'));
   const menu=raw.filter(n=>!excludedHeader(n.path)).map(n=>({...n,children:n.path==='story'?about:n.path==='products'?valid(catalog?.menu||[]):n.path==='manufacturing-technology'?manufacturing:n.path==='news'?newsChildren:[]}));
   const legal=valid(configured(menuRecords,LEGAL_MENU_NAME,defaultRows(LEGAL_PATHS)));
   return {main:valid(menu),legal};

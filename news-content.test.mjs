@@ -9,7 +9,8 @@ const mediaFor=(v,kind)=>v===image&&kind==="image/"?"/api/v1/media/"+image+"/":n
 test("only explicitly active and verified news are routable",()=>{
  const feed={news:{active:true,categories:[category],articles:[article,{...article,id:"not-valid",status:"draft"},{...article,fields:{...article.fields,slug:"future"},editorial:{...article.editorial,publishedAt:null}}]}};
  const p=projectNewsEditorial(feed,{mediaFor});assert.equal(p.active,true);assert.equal(p.articles.length,1);assert.deepEqual(p.routes,["news","news/category/company-news","news/verified-news"]);assert.equal(p.titleFor("news/verified-news").fr,"Nouvelle");assert.equal(p.byPath["news/verified-news"].sources.length,1);assert.equal(p.byPath["news/verified-news"].modules.media,false);
- assert.equal(projectNewsEditorial({news:{...feed.news,active:false}},{mediaFor}).routes.length,0);
+ const disabled=projectNewsEditorial({news:{...feed.news,active:false}},{mediaFor});
+ assert.deepEqual(disabled.routes,[]); assert.deepEqual(disabled.articles,[]); assert.deepEqual(disabled.byPath,{}); assert.deepEqual(disabled.categories,[]);
  assert.equal(projectNewsEditorial({news:{...feed.news,articles:[{...article,status:"draft"}]}},{mediaFor}).active,false);
 });
 test("unsafe links and unapproved platforms excluded; position respected",()=>{

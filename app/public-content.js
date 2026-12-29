@@ -380,6 +380,7 @@ export function pageContent(site,path,l) {
 }
 
 export function contentReady(site,path,l) {
+  if(path==="news")return site.news?.active===true;
   if(site.catalog?.routes.includes(path))return path!=="products"||site.catalog.menu.length>0;
   if(site.news?.routes.includes(path))return true;
   if(["cookie-settings","sitemap","trade/thank-you"].includes(path))return true;

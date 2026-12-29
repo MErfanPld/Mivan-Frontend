@@ -270,3 +270,55 @@
 .final-navigation .catalog-mega-group li a,.final-navigation .catalog-mega-group li button {font-size:15px!important;font-weight:350!important}
 @media(max-width:800px){.nav-panel.refined-panel.final-navigation.catalog-mega{width:100vw}.final-navigation .catalog-mega-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.final-navigation.catalog-mega .menu-levels{padding:10px 24px 30px}}
 @media(max-width:500px){.final-navigation .catalog-mega-grid{grid-template-columns:1fr}}
+/* Native modal remains in the top layer until exit completes. Level changes
+   use composited opacity/translate, reading-direction-aware with no timers. */
+.nav-panel.refined-panel.final-navigation {
+  transition: width 0.3s cubic-bezier(0.22,0.7,0.25,1);
+  --nav-inline: 1;
+}
+[dir="rtl"] .nav-panel.refined-panel.final-navigation { --nav-inline: -1; }
+.nav-panel.refined-panel.final-navigation[open] { animation-duration: 0.35s; }
+.nav-panel.refined-panel.final-navigation[open][data-closing="true"] {
+  animation: nav-panel-exit 0.23s cubic-bezier(0.4,0,0.7,1) both;
+  pointer-events: none;
+}
+.nav-panel.refined-panel.final-navigation[data-closing="true"]::backdrop {
+  animation: nav-dim-out 0.23s ease-in both;
+}
+@keyframes nav-panel-exit {
+  to { opacity: 0; translate: calc(-100% * var(--nav-inline)) 0; }
+}
+@keyframes nav-dim-out { to { opacity: 0; } }
+.nav-panel.refined-panel.final-navigation .menu-levels {
+  overflow: clip;
+}
+.nav-panel.refined-panel.final-navigation .menu-levels[data-motion="forward"] > .active-level {
+  animation: nav-drill-forward 0.25s cubic-bezier(0.2,0.6,0.3,1) both;
+}
+.nav-panel.refined-panel.final-navigation .menu-levels[data-motion="backward"] > .active-level {
+  animation: nav-drill-back 0.25s cubic-bezier(0.2,0.6,0.3,1) both;
+}
+@keyframes nav-drill-forward { from { opacity: 0; translate: calc(20px * var(--nav-inline)) 0; } }
+@keyframes nav-drill-back { from { opacity: 0; translate: calc(-20px * var(--nav-inline)) 0; } }
+.nav-panel.refined-panel.final-navigation .menu-levels :is(a,button) {
+  transition: color 0.16s ease, opacity 0.16s ease, background-color 0.16s ease;
+}
+.nav-panel.refined-panel.final-navigation .menu-levels button i {
+  transition: translate 0.16s ease;
+}
+@media (hover:hover) {
+  .nav-panel.refined-panel.final-navigation .menu-levels button:hover i { translate: calc(4px * var(--nav-inline)) 0; }
+}
+.nav-panel.refined-panel.final-navigation :is(.menu-levels a,.menu-levels button,.panel-top button):focus-visible {
+  outline: 2px solid #977545; outline-offset: -2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-panel.refined-panel.final-navigation,
+  .nav-panel.refined-panel.final-navigation[open],
+  .nav-panel.refined-panel.final-navigation[open][data-closing="true"],
+  .nav-panel.refined-panel.final-navigation::backdrop,
+  .nav-panel.refined-panel.final-navigation[data-closing="true"]::backdrop,
+  .nav-panel.refined-panel.final-navigation .menu-levels[data-motion] > .active-level,
+  .nav-panel.refined-panel.final-navigation .menu-levels :is(a,button),
+  .nav-panel.refined-panel.final-navigation .menu-levels button i { animation:none;transition:none; }
+}
