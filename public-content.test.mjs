@@ -103,3 +103,18 @@ test("approved home scenes only; missing and archived sections never use sample 
  assert.equal(contentReady(site,"","en"),true);assert.equal(contentReady(site,"privacy","en"),false);
  assert.equal(pageSeo(site,"privacy","en").description,pendingCopy.en);
 });
+
+test("manufacturing body is bilingual, optional published section video, untranslated locales stay nonindexable",()=>{
+ const tr={en:"Manufacturing & Technology",ar:"التصنيع والتكنولوجيا",fr:"Fabrication et technologie",ru:"Производство и технологии"};
+ const body={en:"Approved text",ar:"النص المعتمد",fr:"",ru:""};
+ const video="/api/v1/media/"+id(901)+"/";
+ const rows=[r(901,"Media",{mime:"video/mp4"},"Video","فيديو",video),r(902,"Pages",{path:"manufacturing-technology",heading:tr,sections:[id(903)]}),r(903,"Sections",{path:"manufacturing-technology",page:id(902),position:1,heading:body,body,media:id(901)})];
+ const site=projectPublicSite(rows,null,true);
+ assert.equal(site.sections["manufacturing-technology"][0].video,video);
+ assert.equal(site.sections["manufacturing-technology"][0].body.ar,body.ar);
+ assert.equal(pageSeo(site,"manufacturing-technology","en").indexable,true);
+ assert.equal(pageSeo(site,"manufacturing-technology","ar").indexable,true);
+ assert.equal(pageSeo(site,"manufacturing-technology","fr").indexable,false);
+ assert.equal(pageSeo(site,"manufacturing-technology","ru").indexable,false);
+ assert.equal(projectPublicSite(rows.slice(1),null,true).sections["manufacturing-technology"][0].video,null);
+});

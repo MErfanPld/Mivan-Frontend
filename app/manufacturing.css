@@ -17,3 +17,5 @@
 .manufacturing-certificates ul {list-style:none;padding:0;display:grid;gap:1rem;}
 .manufacturing-certificates li {border:1px solid #ded9ce;padding:1rem;display:grid;gap:.5rem;}
 .manufacturing-certificates li a {text-decoration:underline;color:inherit;}
+
+.manufacturing-translation-note{margin:0 auto 2rem;max-width:65rem;padding:1rem 1.25rem;border-inline-start:3px solid #9c8062;background:#f5f0e8;color:#52483c}

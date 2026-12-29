@@ -242,7 +242,7 @@ export function projectPublicSite(records = [], manifest = null, connected = fal
     const rows = Array.isArray(page.fields.sections) ? page.fields.sections.map(id=>byId.get(id)).filter(Boolean) : published;
     return [path, rows.map(r => ({
       id:r.id, type:r.fields.blockType || r.fields.type, position:position(r), heading:pair(r.fields.heading,rowName(r,bundledHeading(path,position(r)||1))), body:currentBody(path,r.fields.body),
-      image:mediaOf(r,"image/"), cta:r.fields.cta ? pair(r.fields.cta,bundledCTA(path,position(r)||1)) : null, link:href(r.fields.ctaPath ?? r.fields.link),
+      image:mediaOf(r,"image/"), video:manufacturingPaths.includes(path)?mediaOf(r,"video/mp4")||null:null, cta:r.fields.cta ? pair(r.fields.cta,bundledCTA(path,position(r)||1)) : null, link:href(r.fields.ctaPath ?? r.fields.link),
     }))];
   }));
   const banner = (row) => ({
