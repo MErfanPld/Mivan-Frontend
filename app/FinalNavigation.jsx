@@ -25,7 +25,7 @@ export default function FinalNavigation({l,paths,light,siteNav}) {
       <nav className="menu-levels" aria-label={current?group(current,l):L.menu}>
         {!current?<div className="main-list active-level">{tree.map(node=>node.children?.length?<button key={node.path} data-path={node.path} onClick={()=>drill(node)}>{group(node,l)}<i aria-hidden="true"/></button>:link(node))}</div>:
           productMode&&depth===1?<div className="sub-list active-level"><strong>{group(current,l)}</strong>{link(current,overview)}<div className="catalog-mega-grid">{(current.children||[]).map(branch)}</div></div>:
-          <div className="sub-list active-level" key={current.path}><strong>{group(current,l)}</strong>{productMode&&link(current,group(current,l))}{(current.children||[]).map(node=>node.children?.length?<button data-path={node.path} key={node.path} onClick={()=>drill(node)}>{group(node,l)}<i aria-hidden="true"/></button>:link(node))}</div>}
+          <div className="sub-list active-level" key={current.path}><strong>{group(current,l)}</strong>{productMode&&link(current,group(current,l))}{root?.path==='news'&&link(current,choose(l,'All news','جميع الأخبار','Toutes les actualités','Все новости'))}{(current.children||[]).map(node=>node.children?.length?<button data-path={node.path} key={node.path} onClick={()=>drill(node)}>{group(node,l)}<i aria-hidden="true"/></button>:link(node))}</div>}
       </nav><img className="menu-media" src={media(productMode?'mivan-citrus-editorial.webp':root?.path==='manufacturing-technology'?'film-trade.webp':'film-story.webp')} alt="" loading="lazy"/></div>
     </dialog>
   </>;

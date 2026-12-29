@@ -107,7 +107,7 @@ export default async function Page({params}){
  return <>
   <FinalNavigation l={l} paths={path} siteNav={{labels:site.labels,brand:site.brand,logo:site.logo,tree:site.finalNav.main}} light={!!path||!ready}/>
   <main data-route={path||"home"} data-api-connected={site.connected?"true":"false"} data-content-source={ready?"published-api":"pending-approval"}>
-    {ready&&<script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify({"@context":"https://schema.org","@type":product?"Product":article?"Article":path?"WebPage":"Organization",name:path?publicRouteTitle(site,path,l):site.brand[l],headline:article?.content?.[l]?.title,image:image?origin+image:undefined,url:origin+url(l,seo.canonical)}).replaceAll("<","\\u003c")}}/>}
+    {ready&&<script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify({"@context":"https://schema.org","@type":product?"Product":article?"Article":path?"WebPage":"Organization",name:path?publicRouteTitle(site,path,l):site.brand[l],headline:article?.content?.[l]?.title,datePublished:article?.publishedAt,dateModified:article?.updatedAt||article?.publishedAt,keywords:article?.tags?.map(t=>t[l]).filter(Boolean).join(", ")||undefined,image:image?origin+image:undefined,url:origin+url(l,seo.canonical)}).replaceAll("<","\\u003c")}}/>}
     {view}
   </main><Footer l={l} path={path} site={site}/>
  </>;

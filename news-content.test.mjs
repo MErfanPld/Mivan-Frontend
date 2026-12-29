@@ -21,3 +21,12 @@ test("missing translation is explicit, never old content",()=>{
  const p=projectNewsEditorial({news:{active:true,categories:[category],articles:[{...article,fields:{...article.fields,fr:null}}]}},{mediaFor});
  assert.equal(p.translationReady("news/verified-news","fr"),false);assert.equal(p.titleFor("news/verified-news").fr,en.title);
 });
+
+test("only published localized tags and article section flags are projected",()=>{
+ const tagged={...article,editorial:{...article.editorial,tags:[{en:"Oman",ar:"عمان"},{en:"Bad-only"}],modules:{tags:false,cover:false,dates:false}}};
+ const p=projectNewsEditorial({news:{active:true,categories:[category],articles:[tagged]}},{mediaFor});
+ const a=p.articles[0];
+ assert.deepEqual(a.tags,[{en:"Oman",ar:"عمان",fr:null,ru:null}]);
+ assert.equal(a.modules.tags,false); assert.equal(a.modules.cover,false); assert.equal(a.modules.dates,false);
+ assert.equal(a.publishedAt,article.editorial.publishedAt);assert.equal(a.updatedAt,article.editorial.updatedAt);
+});

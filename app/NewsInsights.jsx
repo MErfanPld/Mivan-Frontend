@@ -26,12 +26,13 @@ export function NewsInsights({l,path,site}){
  if(a){
  const article=a.content[l],cat=news.categories.find(c=>c.slug===a.category);
  return <div className="news-page"><nav className="news-crumb" aria-label={L.news}><SiteLink href={url(l,"news")}>{L.news}</SiteLink>{cat&&<><span> / </span><SiteLink href={url(l,"news/category/"+cat.slug)}>{cat.labels[l]}</SiteLink></>}</nav>
- <article className="news-article"><header><p className="news-kicker">{cat?.labels[l]}</p><h1>{article.title}</h1><Dates a={a} l={l}/></header>
- <img className="news-hero-image" src={a.image} alt="" width="1000" height="550"/>
+ <article className="news-article"><header>{a.modules.category&&<p className="news-kicker">{cat?.labels[l]}</p>}<h1>{article.title}</h1>{a.modules.dates&&<Dates a={a} l={l}/>}</header>
+ {a.modules.cover&&<img className="news-hero-image" src={a.image} alt="" width="1000" height="550"/>}
  {a.modules.summary&&a.summary?.[l]&&<p className="news-summary">{a.summary[l]}</p>}
  <div className="news-body"><p>{article.intro}</p>{article.sections.map(([head,body],i)=><section key={i}><h2>{head}</h2><p>{body}</p></section>)}</div>
  {a.modules.media&&a.media.length>0&&<div className="news-media">{a.media.map((m,i)=>m.type==="image"?<img key={i} src={m.src} alt="" loading="lazy"/>:<video key={i} src={m.src} controls preload="metadata"/>)}</div>}
  {a.modules.sources&&a.sources.length>0&&<section className="news-related"><h2>{L.sources}</h2><ul>{a.sources.map(s=><li key={s.url}><SiteLink href={s.url} target="_blank" rel="noopener noreferrer">{s.label}</SiteLink></li>)}</ul></section>}
+ {a.modules.tags&&a.tags?.some(t=>t[l])&&<ul className="news-tags" aria-label={{en:"Tags",ar:"الوسوم",fr:"Mots-clés",ru:"Теги"}[l]}>{a.tags.filter(t=>t[l]).map((t,i)=><li key={i}>{t[l]}</li>)}</ul>}
  {a.modules.share&&<Share a={a} l={l}/>}
  </article><Related a={a} l={l} site={site} news={news}/></div>;
  }

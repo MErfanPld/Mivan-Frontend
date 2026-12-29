@@ -58,9 +58,10 @@ export function projectNewsEditorial(feed={}, {mediaFor=()=>null,productById={}}
     const main=mediaFor(f.image,"image/")||mediaFor(record.asset,"image/");
     if(!main)continue;
     const m=map(e.modules)?e.modules:{};
-    const modules=Object.fromEntries(["summary","media","sources","relatedArticles","relatedProducts","share"].map(k=>[k,m[k]!==false]));
+    const modules=Object.fromEntries(["category","dates","cover","summary","media","sources","relatedArticles","relatedProducts","share","tags"].map(k=>[k,m[k]!==false]));
     const sources=list(e.sources).filter(x=>text(x?.label)&&validHTTPS(x?.url)).map(x=>({label:text(x.label),url:validHTTPS(x.url)}));
-    const a={id:record.id,slug:f.slug,path:"news/"+f.slug,category:e.category,content,translated,summary,seoTitle:localized(e.seoTitle),seoDescription:localized(e.seoDescription),image:main,publishedAt:date(e.publishedAt),updatedAt:date(e.updatedAt),media:resolvedMedia,sources,modules,relatedArticleIds:list(e.relatedArticles).filter(x=>UUID.test(x)),relatedProducts:list(e.relatedProducts).filter(x=>UUID.test(x)&&typeof productById[x]==="string").map(x=>productById[x])};
+    const tags=list(e.tags).filter(x=>map(x)&&text(x.en)&&text(x.ar)).map(x=>Object.fromEntries(newsLanguages.map(l=>[l,text(x[l])||null])));
+    const a={tags,id:record.id,slug:f.slug,path:"news/"+f.slug,category:e.category,content,translated,summary,seoTitle:localized(e.seoTitle),seoDescription:localized(e.seoDescription),image:main,publishedAt:date(e.publishedAt),updatedAt:date(e.updatedAt),media:resolvedMedia,sources,modules,relatedArticleIds:list(e.relatedArticles).filter(x=>UUID.test(x)),relatedProducts:list(e.relatedProducts).filter(x=>UUID.test(x)&&typeof productById[x]==="string").map(x=>productById[x])};
     seen.add(f.slug);articles.push(a);
   }
   articles.sort((a,b)=>Date.parse(b.publishedAt)-Date.parse(a.publishedAt)||a.slug.localeCompare(b.slug));

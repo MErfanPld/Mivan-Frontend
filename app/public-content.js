@@ -285,7 +285,7 @@ export function projectPublicSite(records = [], manifest = null, connected = fal
   }
   films.splice(0,films.length,...approvedFilms);
   const menuRecords=byModule("Menus");
-  const finalNav=buildFinalNavigation({menuRecords,catalog,news,paths:[...routeSet]});
+  const finalNav=buildFinalNavigation({menuRecords,catalog,news,paths:[...routeSet],pageById,approvedPaths:Object.keys(pages),titleFor});
   // The released frontend never exposes legacy demo catalogue/news when the API is temporarily down.
   const finalMode=true;
   if(finalMode){const second=films.find(f=>f.position===2);if(second&&second.id==="drinks")second.id="products";}
