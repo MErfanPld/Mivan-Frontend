@@ -20,7 +20,7 @@ export const NAV = {
   'cookie-settings':names('Cookie Settings','إعدادات ملفات تعريف الارتباط','Paramètres des cookies','Настройки cookie'),
   sitemap:names('Sitemap','خريطة الموقع','Plan du site','Карта сайта'),
 };
-export const MAIN_PATHS=['','story','products','manufacturing-technology','news'];
+export const MAIN_PATHS=['story','products','manufacturing-technology','news'];
 export const ABOUT_PATHS=['story','company-profile','business-partnerships','careers','contact'];
 export const MANUFACTURING_PATHS=['manufacturing-technology','quality-certifications'];
 export const LEGAL_PATHS=['privacy','terms','cookies','cookie-settings'];
@@ -57,7 +57,7 @@ function configured(rows,name,defaults,{resolvePath,canExtend,titleFor}={}){
 export function buildFinalNavigation({menuRecords=[],catalog,news,paths=[],pageById={},approvedPaths=[],titleFor}){
   const allowed=new Set(paths),approved=new Set(approvedPaths);
   const hiddenNews=p=>!news?.active&&(p==='news'||p.startsWith('news/'));
-  const excludedHeader=p=>LEGAL_PATHS.includes(p)||p==='where-to-buy'||p.startsWith('where-to-buy/')||p==='trade/thank-you'||p==='articles'||p.startsWith('articles/')||p==='drinks'||p.startsWith('drinks/')||p==='quality'||p==='production';
+  const excludedHeader=p=>p===''||LEGAL_PATHS.includes(p)||p==='where-to-buy'||p.startsWith('where-to-buy/')||p==='trade/thank-you'||p==='articles'||p.startsWith('articles/')||p==='drinks'||p.startsWith('drinks/')||p==='quality'||p==='production';
   const valid=nodes=>nodes.filter(n=>allowed.has(n.path)&&!hiddenNews(n.path)).map(n=>({...n,children:valid(n.children||[])}));
   const options={resolvePath:x=>pageById[x?.page],canExtend:p=>allowed.has(p)&&approved.has(p)&&!excludedHeader(p)&&!hiddenNews(p),titleFor};
   const about=valid(configured(menuRecords,ABOUT_MENU_NAME,defaultRows(ABOUT_PATHS,{story:NAV['our-story']}),options));

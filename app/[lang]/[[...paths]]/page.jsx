@@ -69,7 +69,8 @@ function ApprovedPage({l,path,site}){
  </>;
 }
 function Sitemap({l,site}){
- const groups=site.finalNav.main;
+ // Home is removed from the header, not from the sitemap or its URL.
+ const groups=[{path:"",title:NAV[""],children:[]},...site.finalNav.main];
  const listed=new Set();const scan=nodes=>nodes.forEach(n=>{listed.add(n.path);scan(n.children||[])});scan(groups);scan(site.finalNav.legal);
  const extra=site.routes.filter(p=>p&&p!=="sitemap"&&p!=="trade/thank-you"&&!listed.has(p)&&pageSeo(site,p,l).indexable);
  const links=nodes=><ul>{nodes.map(n=><li key={n.path}><SiteLink href={url(l,n.path)}>{n.title[l]||n.title.en}</SiteLink>{n.children?.length>0&&links(n.children)}</li>)}</ul>;
