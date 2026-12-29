@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { projectNewsEditorial, normalizeSocialLinks, validHTTPS } from "./app/news-content.js";
+import { projectNewsEditorial, normalizeSocialLinks, validHTTPS, footerChannels } from "./app/news-content.js";
 const id="57eb2c58-8b2f-4f16-961e-5cc571463dcb", image="57eb2c58-8b2f-4f16-961e-5cc571463dca";
 const en={topic:"Company",title:"News title",intro:"Summary intro",sections:[["Body","Something useful"]]}, ar={topic:"الشركة",title:"عنوان",intro:"ملخص",sections:[["محتوى","مقال"]]};
 const category={slug:"company-news",position:1,labels:{en:"Company News",ar:"أخبار الشركة",fr:"Actualités",ru:"Новости"}};
@@ -29,4 +29,12 @@ test("only published localized tags and article section flags are projected",()=
  assert.deepEqual(a.tags,[{en:"Oman",ar:"عمان",fr:null,ru:null}]);
  assert.equal(a.modules.tags,false); assert.equal(a.modules.cover,false); assert.equal(a.modules.dates,false);
  assert.equal(a.publishedAt,article.editorial.publishedAt);assert.equal(a.updatedAt,article.editorial.updatedAt);
+});
+
+test("four footer channels only; no guessed social URLs, official sales mail only",()=>{
+ const links=[{platform:"instagram",url:"https://instagram.com/verified-brand"},{platform:"facebook",url:"https://facebook.com/verified-brand"},{platform:"x",url:"https://x.com/verified-brand",active:false},{platform:"tiktok",url:"https://tiktok.com/@verified"}];
+ const result=footerChannels(links,[{url:"mailto:hr@mivan.om"},{url:"mailto:sales@mivan.om"}]);
+ assert.deepEqual(result,[{platform:"instagram",url:"https://instagram.com/verified-brand"},{platform:"facebook",url:"https://facebook.com/verified-brand"},{platform:"x",url:null},{platform:"email",url:"mailto:sales@mivan.om"}]);
+ assert.ok(footerChannels([],[]).every(x=>x.url===null));
+ assert.equal(footerChannels([{platform:"instagram",url:"https://instagram.com.evil.example/fake"}],[])[0].url,null);
 });

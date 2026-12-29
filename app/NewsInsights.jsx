@@ -1,5 +1,5 @@
 import SiteLink from "./SiteLink";
-import { newsLabels } from "./news-content";
+import { newsLabels, footerChannels } from "./news-content";
 import { origin, url } from "./data";
 function formattedDate(value,l){try{return new Intl.DateTimeFormat(l,{year:"numeric",month:"long",day:"numeric",timeZone:"UTC"}).format(new Date(value));}catch{return "";}}
 function Dates({a,l}){
@@ -42,13 +42,24 @@ export function NewsInsights({l,path,site}){
  {rows.length?<div className="news-list">{rows.map(a=><Card a={a} key={a.id} l={l} news={news}/>)}</div>:<p className="news-empty">{L.empty}</p>}</section>;
 }
 const logos={
+ email:<><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" strokeWidth="1.7"/><path d="m4 7 8 6 8-6" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"/></>,
  instagram:<><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" strokeWidth="1.7"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" strokeWidth="1.7"/><circle cx="17.5" cy="6.8" r="1" fill="currentColor"/></>,
  facebook:<path fill="currentColor" d="M14.2 21v-8h2.7l.4-3h-3.1V8c0-.9.3-1.6 1.6-1.6h1.7V3.7c-.3 0-1.3-.1-2.5-.1-2.5 0-4.3 1.5-4.3 4.4v2H8v3h2.7v8z"/>,
  tiktok:<path fill="currentColor" d="M15 3h3c.25 2.4 1.5 4 4 4.8V11c-2-.1-3.5-.7-4.6-1.7v6.2a5.8 5.8 0 1 1-6-5.8v3.2a2.6 2.6 0 1 0 2.6 2.6V3z"/>,
  snapchat:<path fill="currentColor" d="M12 2.8c-3.4 0-5.4 2.2-5.4 5.5v3L4 10.1c-.7-.3-1.3.8-.5 1.5l2.2 1.3c-.9 2.3-2.5 3.2-3.4 3.5-.5.2-.3.8.2 1l2.8.7.7 1.5c2-.4 3 .3 4 .9 1.3.8 2.7.8 4 0 1-.6 2-1.3 4-.9l.7-1.5 2.8-.7c.5-.2.7-.8.2-1-.9-.3-2.5-1.2-3.4-3.5l2.2-1.3c.8-.7.2-1.8-.5-1.5l-2.6 1.2v-3c0-3.3-2-5.5-5.4-5.5z"/>,
  x:<path fill="currentColor" d="M4 3h5l4.3 6L18.6 3H21l-6.5 7.7L21 21h-5l-4.7-6.7L5.5 21H3l7-8.3L4 3zm3.3 1.8 9.7 14.4h1.8L9 4.8z"/>
 };
-export function SocialLinks({l,links=[]}){
- if(!links.length)return null;
- return <div className="social-block"><p>{newsLabels[l].follow}</p><div className="social-icons">{links.map(({platform,url:href})=><SiteLink key={platform} href={href} target="_blank" rel="noopener noreferrer" aria-label={platform}><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">{logos[platform]}</svg></SiteLink>)}</div></div>;
+const channelLabels={instagram:"Instagram",facebook:"Facebook",x:"X",email:"Email"};
+const unavailableLabels={en:"Official link not available yet",ar:"الرابط الرسمي غير متاح بعد",fr:"Lien officiel pas encore disponible",ru:"Официальная ссылка пока недоступна"};
+const emailLabels={en:"Sales email",ar:"البريد الإلكتروني للمبيعات",fr:"E-mail commercial",ru:"Электронная почта отдела продаж"};
+export function SocialLinks({l,links=[],contacts=[]}){
+ const channels=footerChannels(links,contacts);
+ return <div className="footer-channels" role="group" aria-label={newsLabels[l].follow}>
+   {channels.map(({platform,url:href})=>{
+     const title=platform==="email"?emailLabels[l]:channelLabels[platform];
+     const icon=<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">{logos[platform]}</svg>;
+     return href?<SiteLink className="footer-channel" key={platform} data-platform={platform} href={href} title={title} aria-label={title} {...(platform==="email"?{}:{target:"_blank",rel:"noopener noreferrer"})}>{icon}</SiteLink>:
+       <span key={platform} className="footer-channel unavailable" data-platform={platform} role="img" aria-label={title+" — "+unavailableLabels[l]} title={title+" — "+unavailableLabels[l]}>{icon}</span>;
+   })}
+ </div>;
 }

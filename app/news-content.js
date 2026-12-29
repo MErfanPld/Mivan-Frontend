@@ -27,6 +27,14 @@ export function normalizeSocialLinks(input) {
   const links=list(input).map(socialLink).filter(Boolean).sort((a,b)=>a.position-b.position);
   return links.filter((x,i)=>links.findIndex(y=>y.platform===x.platform)===i);
 }
+// Exactly four compact footer channels chosen by the MIVAN site owner.
+export function footerChannels(links=[],contacts=[]){
+  const approved=normalizeSocialLinks(links);
+  const sales=list(contacts).find(c=>c?.url==="mailto:sales@mivan.om");
+  return ["instagram","facebook","x","email"].map(platform=>({
+    platform,url:platform==="email"?(sales?.url||null):(approved.find(x=>x.platform===platform)?.url||null)
+  }));
+}
 function getBase(){
   try{
     const u=new URL(process.env.MIVAN_API_URL||"");

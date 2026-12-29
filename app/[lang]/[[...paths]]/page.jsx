@@ -9,7 +9,7 @@ import {manufacturingPaths} from "../../manufacturing-copy";
 import {NewsInsights,SocialLinks} from "../../NewsInsights";
 import {NAV} from "../../final-navigation";
 import CookieSettings from "../../CookieSettings";
-import {Language,Film} from "../../interactions";
+import {Film} from "../../interactions";
 import {media,url,origin,choose,routes} from "../../data";
 import {getPublicSite,pageContent,pageSeo,contentReady,publicRouteTitle,pendingCopy} from "../../public-content";
 import {ContentBlock,VerifiedDocuments} from "../../PublicBlocks";
@@ -80,16 +80,19 @@ function ThankYou({l}){
 }
 function Footer({l,path,site}){
  const main=site.finalNav.main,legal=site.finalNav.legal;
- const useful=main.flatMap(n=>n.children||[]).filter(n=>n.path!=="products"&&n.path!=="news"&&!n.path.startsWith("products/")&&!n.path.startsWith("news/"));
- const seen=new Set(),extras=useful.filter(n=>!seen.has(n.path)&&(seen.add(n.path),true));
- return <footer className="public-footer">
-  <img src={site.logo||media("mivan-crest.webp")} alt={site.brand[l]} width="78" height="78"/>
-  <SiteLink href="#top" className="up" aria-label={pick(l,"Back to top","إلى الأعلى","Retour en haut","Вернуться наверх")}/>
-  <div className="foot-main">{main.map(n=><SiteLink key={n.path} href={url(l,n.path)}>{n.title[l]||n.title.en}</SiteLink>)}<Language l={l} paths={path} footer localLabels={site.labels}/></div>
-  <div className="foot-extra">{extras.map(n=><SiteLink key={n.path} href={url(l,n.path)}>{n.title[l]||n.title.en}</SiteLink>)}</div>
-  <div className="foot-sub">{legal.map(n=><SiteLink key={n.path} href={url(l,n.path)}>{n.title[l]||n.title.en}</SiteLink>)}<SiteLink href={url(l,"sitemap")}>{NAV.sitemap[l]}</SiteLink></div>
-  <SocialLinks l={l} links={site.news?.links||[]}/>
-  {site.contacts.length>0&&<div className="foot-extra">{site.contacts.map((item,i)=><SiteLink key={i} href={item.url}>{item.label[l]}</SiteLink>)}</div>}<small>{site.brand[l]}</small>
+ const contact=main.flatMap(n=>n.children||[]).find(n=>n.path==="contact");
+ const links=contact&&!main.some(n=>n.path==="contact")?[...main,contact]:main;
+ return <footer className="public-footer compact-footer">
+  <div className="footer-primary">
+   <SiteLink className="footer-brand" href={url(l)} aria-label={site.brand[l]}><img src={site.logo||media("mivan-crest.webp")} alt={site.brand[l]} width="58" height="58"/></SiteLink>
+   <nav className="foot-main" aria-label={pick(l,"Footer navigation","قائمة التذييل","Navigation du pied de page","Навигация в подвале")}>{links.map(n=><SiteLink key={n.path} href={url(l,n.path)}>{n.title[l]||n.title.en}</SiteLink>)}</nav>
+   <SocialLinks l={l} links={site.news?.links||[]} contacts={site.contacts}/>
+  </div>
+  <div className="footer-secondary">
+   <small>{site.brand[l]}</small>
+   <nav className="foot-sub" aria-label={pick(l,"Legal and sitemap","القانونية وخريطة الموقع","Mentions légales et plan du site","Правовая информация и карта сайта")}>{legal.map(n=><SiteLink key={n.path} href={url(l,n.path)}>{n.title[l]||n.title.en}</SiteLink>)}<SiteLink href={url(l,"sitemap")}>{NAV.sitemap[l]}</SiteLink></nav>
+   <div className="footer-controls"><SiteLink href="#top" className="up" aria-label={pick(l,"Back to top","إلى الأعلى","Retour en haut","Вернуться наверх")}/></div>
+  </div>
  </footer>;
 }
 export default async function Page({params}){

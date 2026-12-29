@@ -180,3 +180,36 @@ main[data-route^="drinks/"] .facts::before {
 .company-contact-directory{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin-top:1.5rem}
 .company-contact-directory a{padding:1.3rem;border:1px solid #d6cec1;display:grid;gap:.5rem;text-decoration:none;overflow-wrap:anywhere}
 @media(max-width:680px){.company-profile-block{grid-template-columns:1fr;gap:.3rem}.company-profile-block>.eyebrow{font-size:.9rem}.company-contact-directory{grid-template-columns:1fr}.company-about-links{gap:.65rem 1rem}}
+
+
+/* MIVAN compact footer: main navigation, legal links and four contact icons only. */
+.public-footer.compact-footer{padding:24px clamp(18px,5vw,72px) 18px;font-size:12px;background:#f7f7f6;color:#4b4b47}
+.compact-footer .footer-primary,.compact-footer .footer-secondary{max-width:1280px;margin:0 auto;display:grid;grid-template-columns:minmax(58px,1fr) minmax(0,3fr) minmax(174px,1fr);align-items:center;gap:12px 22px}
+.compact-footer .footer-brand{justify-self:start;display:inline-flex;border:0}
+.compact-footer .footer-brand img{display:block;width:58px;height:58px;object-fit:contain;filter:grayscale(1);opacity:.85}
+.compact-footer :is(.foot-main,.foot-sub){display:flex;align-items:center;justify-content:center;flex-wrap:wrap;margin:0;padding:0;gap:5px 20px;border:0;max-width:none;min-width:0}
+.compact-footer .foot-main a,.compact-footer .foot-sub a{padding:5px 0;white-space:normal;text-align:center;text-decoration:none}
+.compact-footer .foot-main a:hover,.compact-footer .foot-sub a:hover{color:#161616;border-color:#aaa}
+.compact-footer .footer-channels{justify-self:end;display:flex;align-items:center;gap:7px;flex-wrap:nowrap}
+.compact-footer .footer-channel{display:grid;place-items:center;width:40px;height:40px;border:1px solid #d6d3cd;border-radius:50%;color:#494640;transition:background .2s,color .2s,border-color .2s}
+.compact-footer a.footer-channel:hover,.compact-footer a.footer-channel:focus-visible{background:#494640;border-color:#494640;color:white}
+.compact-footer .footer-channel.unavailable{opacity:.42;cursor:default}
+.compact-footer .footer-secondary{grid-template-columns:minmax(85px,1fr) minmax(0,3fr) minmax(130px,1fr);border-top:1px solid #dfded9;margin-top:16px;padding-top:12px}
+.compact-footer .footer-secondary small{margin:0;text-align:start;font-size:10px;line-height:1.45;letter-spacing:normal}
+.compact-footer .foot-sub{font-size:10px;gap:4px 14px;letter-spacing:normal}
+.compact-footer .footer-controls{justify-self:end;display:flex;align-items:center;gap:12px;white-space:nowrap}
+.compact-footer .footer-controls .up{position:static;width:32px;height:32px;background:#e8e7e2;flex-shrink:0}
+.compact-footer .language summary{padding:5px 0}
+.compact-footer :is(a,summary):focus-visible{outline:2px solid #7e6a51;outline-offset:3px}
+@media(max-width:850px){
+ .public-footer.compact-footer{padding:16px 16px 12px}
+ .compact-footer .footer-primary,.compact-footer .footer-secondary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px}
+ .compact-footer .footer-brand img{width:44px;height:44px}
+ .compact-footer .foot-main{grid-column:1/-1;grid-row:2;gap:1px 14px;font-size:12px}
+ .compact-footer .footer-channels{grid-column:2;grid-row:1;gap:8px}
+ .compact-footer .footer-channel{width:42px;height:42px}
+ .compact-footer .footer-secondary{margin-top:10px;padding-top:9px;gap:5px 10px}
+ .compact-footer .foot-sub{grid-column:1/-1;grid-row:1;gap:0 12px}
+ .compact-footer .footer-secondary small{grid-column:1;grid-row:2;text-align:start}
+ .compact-footer .footer-controls{grid-column:2;grid-row:2}
+}
