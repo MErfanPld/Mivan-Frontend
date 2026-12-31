@@ -4,6 +4,7 @@ import {allowedModules,groups} from "./app/api.js";
 import {routes} from "./app/data.js";
 import {MAIN_PATHS,ABOUT_PATHS,MANUFACTURING_PATHS,LEGAL_PATHS} from "./app/final-navigation.js";
 import {visibleGroups,sitePages,groupFor,scopeRows,listAllRecords,pageHref,systemPaths} from "./app/dashboard/navigation.js";
+import {RETIRED_PAGES,isRetiredStudioModule} from "./app/retired-pages.js";
 import {translator} from "./app/dashboard/locale.js";
 test("all admin modules remain reachable, limited by actual permissions",()=>{
   const admin=allowedModules(["content.read","content.write","accounts.manage","inquiries.manage"]);
@@ -13,18 +14,19 @@ test("all admin modules remain reachable, limited by actual permissions",()=>{
     assert.equal(new Set(actual).size,actual.length);
     if(!grants.includes("Pages"))assert.ok(visibleGroups(grants).flatMap(g=>g.items).every(i=>!Object.hasOwn(i,"path")));
   }
-  assert.deepEqual(new Set(admin),new Set(groups));
+  assert.deepEqual(new Set(admin),new Set(groups.filter(m=>!isRetiredStudioModule(m))));
 });
 test("canonical site paths are represented exactly; redirect aliases excluded",()=>{
   const paths=sitePages.map(p=>p[0]);
   assert.equal(new Set(paths).size,paths.length);
-  for(const path of [...ABOUT_PATHS,...MANUFACTURING_PATHS,...LEGAL_PATHS,"","sitemap","trade","trade/distribution","trade/export","gallery","catalogs","experience","trade/thank-you"])assert.ok(paths.includes(path),path);
+  for(const path of [...ABOUT_PATHS,...MANUFACTURING_PATHS,...LEGAL_PATHS,"","sitemap","trade/thank-you"])assert.ok(paths.includes(path),path);
+  assert.ok(RETIRED_PAGES.every(p=>!paths.includes(p)));
   assert.ok(!paths.includes("drinks")&&!paths.includes("production")&&!paths.includes("quality")&&!paths.includes("articles"));
   assert.deepEqual(MAIN_PATHS,["story","products","manufacturing-technology","news"]);
   assert.equal(groupFor("Pages","story"),"about");
   assert.equal(groupFor("Pages",""),"home");
   assert.equal(pageHref("ar",""),"/ar/");
-  assert.equal(pageHref("ru","trade/export"),"/ru/trade/export/");
+  assert.equal(pageHref("ru","contact"),"/ru/contact/");
   assert.ok(systemPaths.has("sitemap"));
   for(const lang of ["fa","en","ar"])for(const p of sitePages)assert.notEqual(translator(lang)(p[1]),p[1]);
 });

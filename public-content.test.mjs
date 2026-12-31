@@ -8,7 +8,7 @@ const pair=(en,ar)=>({en,ar});
 test("empty or unavailable API keeps routes but never displays or indexes sample content",()=>{
  const site=projectPublicSite();
  assert.ok(routes.every(path=>site.routes.includes(path)));
- assert.ok(site.routes.includes("products")&&site.routes.includes("manufacturing-technology")&&site.routes.includes("cookie-settings"));
+ assert.ok(site.routes.includes("products")&&site.routes.includes("manufacturing-technology")&&!site.routes.includes("cookie-settings"));
  assert.equal(site.catalog.products.length,0);
  assert.equal(pageSeo(site,"manufacturing-technology","en").indexable,false);
  assert.ok(site.routes.includes("news"));
@@ -135,4 +135,27 @@ test("every locale has a linked Coming Soon news landing without legacy CMS or d
    assert.equal(seo.description,pendingCopy[l]);
    assert.notEqual(seo.title,"Old News");
  }
+});
+
+test("retired pages cannot reappear from published CMS records, menus, aliases or home CTAs",async()=>{
+ const {RETIRED_PAGES,isRetiredStudioRecord}=await import("./app/retired-pages.js");
+ const rows=RETIRED_PAGES.map((path,i)=>r(1000+i,"Pages",{path}));
+ rows.push(r(1100,"Pages",{path:"",sections:[id(1101)]}),
+   r(1101,"Sections",{path:"",page:id(1100),position:3,heading:pair("Verified home heading","عنوان"),body:pair("Verified body","النص"),cta:pair("Explore","استكشف"),link:"business-partnerships"}),
+   r(1102,"Menus",{location:"header",links:RETIRED_PAGES.map(path=>({path}))}),
+   r(1103,"Pages",{path:"contact",sections:[id(1104)]}),r(1104,"Sections",{path:"contact",page:id(1103),position:1,body:pair("Approved contact","تواصل")}));
+ const site=projectPublicSite(rows,null,true);
+ for(const path of RETIRED_PAGES){
+   assert.ok(!site.routes.includes(path),path);
+   assert.equal(site.pageRecords[path],undefined,path);
+   assert.equal(contentReady(site,path,"en"),false,path);
+   assert.equal(pageSeo(site,path,"en").indexable,false,path);
+   assert.ok(isRetiredStudioRecord({module:"Pages",fields:{path}}));
+ }
+ assert.ok(site.routes.includes("contact"));
+ assert.equal(site.films[0].id,null);
+ assert.equal(site.sections[""][0].link,null);
+ assert.equal(site.menus.header.length,0);
+ assert.equal(site.finalNav.main.flatMap(n=>[n.path,...n.children.map(c=>c.path)]).some(p=>RETIRED_PAGES.includes(p)),false);
+ assert.ok(!isRetiredStudioRecord({module:"CatalogDocuments",fields:{path:"catalogs"}}));
 });

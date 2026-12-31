@@ -1,3 +1,4 @@
+import {isRetiredStudioModule,isRetiredStudioRecord} from "./retired-pages.js";
 import {catalogModules} from "./catalog-content.js";
 // Browser adapter for the real Django REST API. Only server-issued session
 // grants count; no local data, local authentication, or fake persistence.
@@ -17,6 +18,7 @@ export const editorialModule = (module) => !accountModule(module) && module !== 
 export function allowedModules(permissions = []) {
   const has = (grant) => permissions.includes(grant);
   return groups.filter((module) => {
+    if(isRetiredStudioModule(module))return false;
     if (module === "Inquiries") return has("inquiries.manage");
     if (accountModule(module)) return has("accounts.manage");
     if (module === "Settings") return has("accounts.manage") && has("content.read");
@@ -95,7 +97,7 @@ function editablePayload(row) {
     fields, asset:row.asset || "",
     ...(row.id && Number.isInteger(row.version) ? { version:row.version } : {}) };
 }
-async function list(module, { page = 1, pageSize = 8, search = "", ordering, status = "", signal } = {}) {
+async function rawList(module, { page = 1, pageSize = 8, search = "", ordering, status = "", signal } = {}) {
   const inquiries = module === "Inquiries";
   const path = inquiries ? "admin/inquiries/" : "admin/entries/";
   const result = await request(query(path, {
@@ -105,6 +107,20 @@ async function list(module, { page = 1, pageSize = 8, search = "", ordering, sta
   }), { signal });
   if (!Number.isInteger(result.count) || !Array.isArray(result.results)) throw new ApiError(502, "Invalid listing response.");
   return { count: result.count, results: result.results.map(inquiries ? mapInquiry : mapEntry) };
+}
+
+const filterModules = new Set(["Pages","Sections","SEO","Banners","Sliders"]);
+async function list(module,options={}) {
+  if(module&&!filterModules.has(module))return rawList(module,options);
+  const {page=1,pageSize=8}=options;
+  const first=await rawList(module,{...options,page:1,pageSize:100});
+  let rows=[...first.results];
+  for(let p=2;p<=Math.ceil(first.count/100);p++){
+    const result=await rawList(module,{...options,page:p,pageSize:100});
+    rows.push(...result.results);
+  }
+  rows=rows.filter(row=>!isRetiredStudioRecord(row));
+  return {count:rows.length,results:rows.slice((page-1)*pageSize,page*pageSize)};
 }
 
 export const api = {
@@ -127,11 +143,13 @@ export const api = {
   list,
   async get(id, module, signal) {
     const result = await request(entryPath({module}) + id + "/", { signal });
+    if(isRetiredStudioRecord(result))throw new ApiError(404,"This page has been retired.");
     return module === "Inquiries" ? mapInquiry(result) : mapEntry(result);
   },
   async save(row) {
     const path = entryPath(row);
     const data = editablePayload(row);
+    if(isRetiredStudioRecord(data))throw new ApiError(400,"This page has been retired.");
     const result = await request(row.id ? path + row.id + "/" : path, { method:row.id ? "PATCH" : "POST", data });
     return row.module === "Inquiries" ? mapInquiry(result) : mapEntry(result);
   },

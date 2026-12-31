@@ -8,7 +8,7 @@ import {Manufacturing} from "../../Manufacturing";
 import {manufacturingPaths} from "../../manufacturing-copy";
 import {NewsInsights,SocialLinks} from "../../NewsInsights";
 import {NAV} from "../../final-navigation";
-import CookieSettings from "../../CookieSettings";
+import {isRetiredPage} from "../../retired-pages";
 import {Film} from "../../interactions";
 import {media,url,origin,choose,routes} from "../../data";
 import {getPublicSite,pageContent,pageSeo,contentReady,publicRouteTitle,pendingCopy} from "../../public-content";
@@ -24,7 +24,9 @@ const pick=choose;
 export async function generateMetadata({params}){
  const {lang:l,paths}=await params;
  if(!langs.includes(l))return {};
- const path=(paths||[]).join("/"),site=await getPublicSite();
+ const path=(paths||[]).join("/");
+ if(isRetiredPage(path))return {robots:{index:false,follow:false}};
+ const site=await getPublicSite();
  if(!site.routes.includes(path))return {};
  const seo=pageSeo(site,path,l),current=pageContent(site,path,l),ready=contentReady(site,path,l);
  const baseTitle=seo.title||publicRouteTitle(site,path,l);
@@ -98,14 +100,14 @@ function Footer({l,path,site}){
 }
 export default async function Page({params}){
  const {lang:l,paths}=await params,path=(paths||[]).join("/");
- if(!langs.includes(l))notFound();
+ if(!langs.includes(l)||isRetiredPage(path))notFound();
  const site=await getPublicSite();
  if(!site.routes.includes(path))notFound();
- if(path==="production"||path==="quality")permanentRedirect(url(l,path==="production"?"manufacturing-technology":"quality-certifications"));
+ if(path==="production")permanentRedirect(url(l,"manufacturing-technology"));
  if(path==="drinks"||path.startsWith("drinks/")){const slug=path.split("/").at(-1),match=site.catalog.products.find(x=>x.path.endsWith("/product/"+slug));permanentRedirect(url(l,match?.path||"products"));}
  if(path==="articles"||path.startsWith("articles/")){const slug=path.split("/").at(-1),match=site.news.articles.find(x=>x.slug===slug);permanentRedirect(url(l,match?.path||"news"));}
  const seo=pageSeo(site,path,l),ready=contentReady(site,path,l),newCatalog=site.catalog.routes.includes(path),newNews=site.news.routes.includes(path);
- const view=newCatalog?<ProductCatalog l={l} catalog={site.catalog} path={path}/>:!ready?<PendingPage l={l} path={path} site={site}/>:!path?<Home l={l} site={site}/>:newNews?<NewsInsights l={l} path={path} site={site}/>:manufacturingPaths.includes(path)?<Manufacturing l={l} path={path} site={site}/>:path==="cookie-settings"?<CookieSettings l={l}/>:path==="sitemap"?<Sitemap l={l} site={site}/>:path==="trade/thank-you"?<ThankYou l={l}/>:companyProfile.pages[path]?<CompanyProfile l={l} path={path} site={site}/>:<ApprovedPage l={l} path={path} site={site}/>;
+ const view=newCatalog?<ProductCatalog l={l} catalog={site.catalog} path={path}/>:!ready?<PendingPage l={l} path={path} site={site}/>:!path?<Home l={l} site={site}/>:newNews?<NewsInsights l={l} path={path} site={site}/>:manufacturingPaths.includes(path)?<Manufacturing l={l} path={path} site={site}/>:path==="sitemap"?<Sitemap l={l} site={site}/>:path==="trade/thank-you"?<ThankYou l={l}/>:companyProfile.pages[path]?<CompanyProfile l={l} path={path} site={site}/>:<ApprovedPage l={l} path={path} site={site}/>;
  const article=site.news.byPath[path],product=site.catalog.nodes[path]?.kind==="product"?site.catalog.nodes[path]:null;
  const image=ready?(product?.media?.[0]||product?.skus?.[0]?.media?.[0]||article?.image||null):null;
  return <>

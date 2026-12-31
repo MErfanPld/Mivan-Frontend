@@ -23,7 +23,7 @@ export function Manufacturing({ l, path, site }) {
         heroImage ? <img className="manufacturing-hero-image" src={heroImage} alt="" /> : null}
     </section>
     <nav className="manufacturing-nav" aria-label={local.root}>
-      {manufacturingPaths.map(p=><SiteLink href={url(l,p)} key={p} aria-current={p===path?"page":undefined}>{local[p]}</SiteLink>)}
+      {manufacturingPaths.filter(p=>site.routes.includes(p)).map(p=><SiteLink href={url(l,p)} key={p} aria-current={p===path?"page":undefined}>{local[p]}</SiteLink>)}
     </nav>
     <div className="manufacturing-blocks">
       {fallbackTranslation&&<p className="manufacturing-translation-note" role="note">{local.translationPending}</p>}

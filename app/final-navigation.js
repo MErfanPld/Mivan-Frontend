@@ -1,3 +1,4 @@
+import {isRetiredPage} from "./retired-pages.js";
 // The employer's final navigation brief. Product branches are generated from
 // the published catalog; no draft product, brand or SKU enters the menu.
 const names=(en,ar,fr,ru)=>({en,ar,fr,ru});
@@ -21,9 +22,9 @@ export const NAV = {
   sitemap:names('Sitemap','خريطة الموقع','Plan du site','Карта сайта'),
 };
 export const MAIN_PATHS=['story','products','manufacturing-technology','news'];
-export const ABOUT_PATHS=['story','company-profile','business-partnerships','careers','contact'];
-export const MANUFACTURING_PATHS=['manufacturing-technology','quality-certifications'];
-export const LEGAL_PATHS=['privacy','terms','cookies','cookie-settings'];
+export const ABOUT_PATHS=['story','company-profile','careers','contact'];
+export const MANUFACTURING_PATHS=['manufacturing-technology'];
+export const LEGAL_PATHS=['privacy','terms'];
 export const MAIN_MENU_NAME='MIVAN Final Main Navigation';
 export const ABOUT_MENU_NAME='MIVAN Final About Us Navigation';
 export const MANUFACTURING_MENU_NAME='MIVAN Final Manufacturing Navigation';
@@ -55,7 +56,7 @@ function configured(rows,name,defaults,{resolvePath,canExtend,titleFor}={}){
   }).filter(Boolean);
 }
 export function buildFinalNavigation({menuRecords=[],catalog,news,paths=[],pageById={},approvedPaths=[],titleFor}){
-  const allowed=new Set(paths),approved=new Set(approvedPaths);
+  const allowed=new Set(paths.filter(p=>!isRetiredPage(p))),approved=new Set(approvedPaths);
   const hiddenNews=p=>!news?.active&&p.startsWith('news/');
   const excludedHeader=p=>p===''||LEGAL_PATHS.includes(p)||p==='where-to-buy'||p.startsWith('where-to-buy/')||p==='trade/thank-you'||p==='articles'||p.startsWith('articles/')||p==='drinks'||p.startsWith('drinks/')||p==='quality'||p==='production';
   const valid=nodes=>nodes.filter(n=>allowed.has(n.path)&&!hiddenNews(n.path)).map(n=>({...n,children:valid(n.children||[])}));

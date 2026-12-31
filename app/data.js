@@ -1,3 +1,4 @@
+import {isRetiredPage} from "./retired-pages.js";
 import { pages } from "./editorial.js";
 import { articles } from "./articles.js";
 export const base = "";
@@ -225,7 +226,7 @@ export const routes = [
   "terms",
   "cookies",
   "sitemap",
-];
+].filter(path=>!isRetiredPage(path));
 
 export const extra = {
   production: ["Factory & production", "المصنع والإنتاج", "Usine et production", "Завод и производство"],

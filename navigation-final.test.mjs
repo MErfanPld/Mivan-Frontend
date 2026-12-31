@@ -10,10 +10,10 @@ test('client-approved root order, pending news root visible, contact nested, ind
  assert.deepEqual(n.main.map(x=>x.path),['story','products','manufacturing-technology','news']);
  assert.deepEqual(n.main.map(x=>x.title.en),['About Us','Products','Manufacturing','News & Insights']);
  assert.deepEqual(n.main[3].children,[]);
- assert.deepEqual(n.main[0].children.map(x=>x.path),['story','company-profile','business-partnerships','careers','contact']);
- assert.deepEqual(n.main[2].children.map(x=>x.path),['manufacturing-technology','quality-certifications']);
+ assert.deepEqual(n.main[0].children.map(x=>x.path),['story','company-profile','careers','contact']);
+ assert.deepEqual(n.main[2].children.map(x=>x.path),['manufacturing-technology']);
  assert.equal(n.main[1].children[0].path,'products/functional');
- assert.deepEqual(n.legal.map(x=>x.path),['privacy','terms','cookies','cookie-settings']);
+ assert.deepEqual(n.legal.map(x=>x.path),['privacy','terms']);
  const active=buildFinalNavigation({paths,catalog,news:activeNews});
  assert.equal(active.main[3].title.en,'News & Insights');
  assert.equal(active.main[3].title.ar,'الأخبار والرؤى');
@@ -29,7 +29,7 @@ test('previous release upgrades while new configured ordering, labels, enabled s
  assert.deepEqual(n.main.map(x=>x.path),['story','news','manufacturing-technology']);
  assert.equal(n.main[0].title.en,'About Mivan');
  assert.deepEqual(n.main[0].children.map(x=>x.path),['contact','new-live']);
- assert.deepEqual(n.main[2].children.map(x=>x.path),['quality-certifications']);
+ assert.deepEqual(n.main[2].children.map(x=>x.path),[]);
  assert.deepEqual(n.legal.map(x=>x.path),['terms']);
  assert.equal(buildFinalNavigation({...opts,news:{active:false}}).main.some(n=>n.path==='news'),true);
 });

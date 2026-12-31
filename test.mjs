@@ -85,3 +85,24 @@ test("contract references resolve", () => {
 });
 
 import "./public-content.test.mjs";
+
+test("studio CMS pagination and search omit retired pages without deleting stored rows",async()=>{
+ const old=globalThis.fetch;
+ const rows=Array.from({length:103},(_,i)=>({id:String(i),module:"Pages",en:"Page "+i,ar:"صفحة",fields:{path:i===0?"cookies":i===101?"trade/export":"active-"+i}}));
+ const calls=[];
+ globalThis.fetch=async (url,options)=>{
+  calls.push([url,options.method]);
+  const q=new URL(url,"http://localhost").searchParams;
+  const page=Number(q.get("page")||1),size=Number(q.get("page_size")||8);
+  return Response.json({count:rows.length,results:rows.slice((page-1)*size,page*size)});
+ };
+ try{
+  const result=await api.list("Pages",{page:13,pageSize:8});
+  assert.equal(result.count,101);
+  assert.deepEqual(result.results.map(r=>r.id),["97","98","99","100","102"]);
+  assert.ok(calls.every(([,method])=>method==="GET"));
+  assert.ok(!allowedModules(["content.read"]).includes("Certificates"));
+  assert.ok(!allowedModules(["content.read"]).includes("Catalogs"));
+  assert.ok(allowedModules(["content.read"]).includes("CatalogDocuments"));
+ }finally{globalThis.fetch=old}
+});
