@@ -29,21 +29,18 @@ const pages = (...keys)=> keys.map(path=>({path,label:sitePage(path)[1],icon:sit
 const mod = (module,label=module)=>({module,label,icon:module});
 export const menuGroups = [
   {id:"home",label:"pageHome",icon:"Overview",items:pages("")},
-  {id:"about",label:"navAbout",icon:"Pages",items:pages("story","company-profile","careers","contact")},
-  {id:"products",label:"navProducts",icon:"CatalogProducts",items:[mod("CatalogProducts","productList"),mod("CatalogGroups"),mod("CatalogSubgroups"),mod("CatalogBrands"),mod("CatalogSKUs"),mod("CatalogFields"),mod("CatalogDocuments")]},
+  {id:"about",label:"navAbout",icon:"Pages",items:pages("story","company-profile","contact")},
+  {id:"products",label:"navProducts",icon:"CatalogProducts",items:[mod("CatalogProducts","navProducts")]},
   {id:"manufacturing",label:"navManufacturing",icon:"Factory",items:pages("manufacturing-technology")},
-  {id:"news",label:"navNews",icon:"Articles",items:[mod("Articles","navNews")]},
   {id:"morePages",label:"navMorePages",icon:"Pages",items:pages("privacy","terms","sitemap","trade/thank-you")},
-  {id:"websiteTools",label:"navWebsiteTools",icon:"Settings",items:[mod("Pages","navAllPages"),mod("Sections"),mod("Menus"),mod("Media"),mod("Videos"),mod("Banners"),mod("Sliders"),mod("SEO"),mod("Factory"),mod("Production"),mod("Settings")]},
-  {id:"legacy",label:"navLegacy",icon:"Products",items:[mod("Products"),mod("Categories"),mod("Flavors"),mod("Packaging"),mod("Specifications")]},
-  {id:"access",label:"navAccess",icon:"Users",items:[mod("Users"),mod("Roles")]},
-  {id:"inquiries",label:"Inquiries",icon:"Inquiries",items:[mod("Inquiries")]},
 ];
+export const catalogTools=["CatalogProducts","CatalogGroups","CatalogBrands","CatalogSKUs","CatalogSubgroups","CatalogFields","CatalogDocuments"];
+export const siteTools=["Media","Settings","Users","Roles","Inquiries"];
 export function visibleGroups(allowed) {
   return menuGroups.map(g=>({...g,items:g.items.filter(item=>allowed.includes(item.module||"Pages")&&!isRetiredStudioModule(item.module))})).filter(g=>g.items.length);
 }
 export function groupFor(module,path=null) {
-  return menuGroups.find(g=>g.items.some(item=>path!==null?item.path===path:item.module===module))?.id||"";
+  return menuGroups.find(g=>g.items.some(item=>path!==null?item.path===path:item.module===module))?.id||(catalogTools.includes(module)?"products":"");
 }
 export const pageModules = ["Pages","Sections","Videos","Banners","Sliders","SEO"];
 const fields=row=>{try{return typeof row.fields==="string"?JSON.parse(row.fields):row.fields||{}}catch{return {}}};

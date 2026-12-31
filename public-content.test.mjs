@@ -11,7 +11,7 @@ test("empty or unavailable API keeps routes but never displays or indexes sample
  assert.ok(site.routes.includes("products")&&site.routes.includes("manufacturing-technology")&&!site.routes.includes("cookie-settings"));
  assert.equal(site.catalog.products.length,0);
  assert.equal(pageSeo(site,"manufacturing-technology","en").indexable,false);
- assert.ok(site.routes.includes("news"));
+ assert.ok(!site.routes.includes("news"));
  assert.equal(pageSeo(site,"news","en").indexable,false);
  assert.equal(site.products.length,0);
  assert.equal(site.articles.length,0);
@@ -43,10 +43,10 @@ test("only published records override copy and route, media and SEO remain safe"
  assert.equal(pageSeo(site,"story","en").image,secure);
  assert.equal(pageSeo(site,"story","ar").indexable,false);
  assert.ok(!site.routes.includes("private-draft"));
- assert.ok(site.routes.includes("new-live"));
+ assert.ok(!site.routes.includes("new-live"));
  assert.equal(site.products.length,0); // legacy products require migration into approved catalog
  assert.equal(pageSeo(site,"drinks/sparkling/menta","en").indexable,false);
- assert.deepEqual(site.menus.header.map(x=>x.path),["new-live"]);
+ assert.deepEqual(site.menus.header.map(x=>x.path),[]);
  assert.equal(site.mediaFor("https://evil.invalid/foo.webp"),null);
  assert.equal(site.mediaFor("/api/v1/media/"+id(99)+"/"),null);
 });
@@ -88,11 +88,11 @@ test("changed bilingual source never reuses unrelated static FR/RU translation",
  assert.equal(pageSeo(site,"story","en").indexable,true);
  assert.equal(pageSeo(site,"story","en").alternates.fr,undefined);
 });
-test("published new untranslated pages show deliberate English fallback without FR/RU indexing",()=>{
- const site=projectPublicSite([r(40,"Pages",{path:"new-information",sections:[id(41)]},"English page","صفحة عربية"),r(41,"Sections",{path:"new-information",page:id(40),position:1,body:pair("Approved body","نص معتمد")},"English page","صفحة عربية")],null,true);
- assert.equal(pageContent(site,"new-information","ru").title,"English page");
- assert.equal(pageSeo(site,"new-information","ru").indexable,false);
- assert.equal(pageSeo(site,"new-information","en").indexable,true);
+test("published Contact page shows deliberate English fallback without FR/RU indexing",()=>{
+ const site=projectPublicSite([r(40,"Pages",{path:"contact",sections:[id(41)]},"English page","صفحة عربية"),r(41,"Sections",{path:"contact",page:id(40),position:1,body:pair("Approved body","نص معتمد")},"English page","صفحة عربية")],null,true);
+ assert.equal(pageContent(site,"contact","ru").title,"English page");
+ assert.equal(pageSeo(site,"contact","ru").indexable,false);
+ assert.equal(pageSeo(site,"contact","en").indexable,true);
 });
 
 test("approved home scenes only; missing and archived sections never use sample text",()=>{
@@ -119,13 +119,13 @@ test("manufacturing body is bilingual, optional published section video, untrans
  assert.equal(projectPublicSite(rows.slice(1),null,true).sections["manufacturing-technology"][0].video,null);
 });
 
-test("every locale has a linked Coming Soon news landing without legacy CMS or draft leakage",()=>{
+test("retired news is absent from every locale, even if a published record exists",()=>{
  const records=[
    r(101,"Pages",{path:"news",heading:pair("Old News","الأخبار القديمة"),sections:[id(102)]}),
    r(102,"Sections",{path:"news",page:id(101),position:1,body:pair("Old sample news","نموذج قديم")})
  ];
  const site=projectPublicSite(records,null,true,{news:{active:false,categories:[],articles:[]}});
- assert.deepEqual(site.finalNav.main.map(x=>x.path),["story","products","manufacturing-technology","news"]);
+ assert.deepEqual(site.finalNav.main.map(x=>x.path),["","story","products","manufacturing-technology","contact"]);
  assert.deepEqual(site.finalNav.main.at(-1).children,[]);
  for(const l of ["en","ar","fr","ru"]){
    assert.ok(site.finalNav.main.at(-1).title[l]);

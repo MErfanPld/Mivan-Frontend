@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef } from "react";
 import {
   Menu, Search, Plus, ChevronDown, ChevronLeft, ChevronRight, LogOut,
-  ExternalLink, ArrowRight, ArrowLeft, Check, Trash2, UploadCloud, X, Info,
+  ExternalLink, ArrowRight, ArrowLeft, Check, Trash2, UploadCloud, X, Info, Settings,
 } from "lucide-react";
 import { api, ApiError, allowedModules, accountModule, editorialModule } from "../api";
 import { Locale, Login, Brand, Switch, Icon, Overview, Table, Modal, Preview } from "./ui";
@@ -13,7 +13,7 @@ import EditorialControls from "./EditorialControls";
 import RestrictedCatalog from "./RestrictedCatalog";
 import {catalogModules} from "../catalog-content.js";
 import { CONTENT_LANGUAGES, translationCoverage, fieldsForLanguage } from "./translations";
-import {visibleGroups,groupFor,sitePage,pageModules,scopeRows,listAllRecords,pageHref,systemPaths} from "./navigation.js";
+import {visibleGroups,groupFor,sitePage,pageModules,scopeRows,listAllRecords,pageHref,systemPaths,catalogTools,siteTools} from "./navigation.js";
 import {PageWorkspace} from "./PageWorkspace";
 const normalize = (s) =>
   s.toLocaleLowerCase().replaceAll("ي", "ی").replaceAll("ك", "ک").trim();
@@ -66,6 +66,9 @@ export default function Studio() {
   const home=section==="Overview", side=useRef(null);
   const scoped=pageScope!==null&&!row;
   const navGroups=visibleGroups(allowed);
+  const catalogScreen=catalogTools.includes(section)&&!row;
+  const availableSiteTools=siteTools.filter(g=>allowed.includes(g));
+  const visibleSearchModules=[...new Set([...catalogTools,...siteTools])].filter(g=>allowed.includes(g));
   const restricted=section==="RestrictedCatalog";
   const canWrite = (g) => allowed.includes(g) && (
     g==="Inquiries" ? has("inquiries.manage") :
@@ -76,7 +79,7 @@ export default function Studio() {
   const canPublish = (g) => editorialModule(g) && allowed.includes(g) && has("content.publish") &&
     (g !== "Settings" || has("accounts.manage"));
   const write = row?.module==="Media" && !row.id ? canCreate("Media") : canWrite(section);
-  const anyCreate = allowed.some(canCreate);
+  
   const pages = Math.max(1,Math.ceil(list.count/8));
   const operational = accountModule(section) || section==="Inquiries";
   const isMedia = section==="Media";
@@ -136,13 +139,12 @@ export default function Studio() {
     warn((error?.message || t("storage")) + (fields?"\n"+fields:""));
   }
   useEffect(()=>{
-    if(!session || row || scoped || (section!=="Overview"&&!allowed.includes(section))) return;
+    if(!session || row || scoped || home || !allowed.includes(section)) return;
     const controller=new AbortController();
     setLoading(true);
     const timer=setTimeout(async()=>{
       try{
-        if(home) setOverview(await api.overview(allowed,controller.signal));
-        else {
+        {
           const ordering = isInquiry ? (sort==="ascending"?"name":"-createdAt") : ({recent:"-updatedAt",ascending:"en",descending:"-en"})[sort];
           const value=await api.list(section,{page:page+1,pageSize:8,search:q,ordering,status:accountModule(section)?"":status,signal:controller.signal});
           setList(value);
@@ -215,7 +217,7 @@ export default function Studio() {
   function open(g,item=null,force=false,scope=null){
     if(g!=="Overview"&&!allowed.includes(g)&&!(g==="RestrictedCatalog"&&has("catalog.restricted")))return false;
     if(!force&&dirty&&!confirm(t("discard")))return false;
-    select(g);setPageScope(scope);if(scope!==pageScope)setScopedRecords([]);if(scope!==null&&!item)setLoading(true);search("");filter("");go(0);order("recent");edit(item);setFile(null);setContentLang(lang==="ar"?"ar":"en");mark(false);warn("");show("");toggle(false);
+    select(g);setPageScope(scope);if(scope!==pageScope)setScopedRecords([]);setLoading(scope!==null&&!item);search("");filter("");go(0);order("recent");edit(item);setFile(null);setContentLang(lang==="ar"?"ar":"en");mark(false);warn("");show("");toggle(false);
     setList({count:0,results:[]});
     expand(groupFor(g,scope));
     window.scrollTo(0,0);
@@ -296,7 +298,7 @@ export default function Studio() {
 
   function navItem(item){
     const isPage=Object.hasOwn(item,"path");
-    const active=isPage?pageScope===item.path:pageScope===null&&section===item.module;
+    const active=isPage?pageScope===item.path:pageScope===null&&(section===item.module||(item.module==="CatalogProducts"&&catalogTools.includes(section)));
     return <button key={isPage?"page:"+item.path:item.module} type="button"
       data-section={isPage?undefined:item.module} data-page={isPage?item.path||"home":undefined}
       className={active?"active":""} aria-current={active?"page":undefined}
@@ -330,11 +332,8 @@ export default function Studio() {
         <div className="mast"><Brand/><button className="icon mobile" aria-label={t("close")} onClick={()=>toggle(false)}><X/></button></div>
         <nav aria-label={t("menu")}>
           {navItem({module:"Overview",label:"Overview",icon:"Overview"})}
-          {navGroups.some(g=>["home","about","products","manufacturing","news","morePages"].includes(g.id))&&<h3>{t("pageDirectory")}</h3>}
-          {navGroups.filter(g=>["home","about","products","manufacturing","news","morePages"].includes(g.id)).map(navGroup)}
-          {(navGroups.some(g=>!["home","about","products","manufacturing","news","morePages"].includes(g.id))||has("catalog.restricted"))&&<h3>{t("system")}</h3>}
-          {navGroups.filter(g=>!["home","about","products","manufacturing","news","morePages"].includes(g.id)).map(navGroup)}
-          {has("catalog.restricted")&&navItem({module:"RestrictedCatalog",label:"RestrictedCatalog",icon:"RestrictedCatalog"})}
+          {navGroups.length>0&&<h3>{t("pageDirectory")}</h3>}
+          {navGroups.map(navGroup)}
         </nav>
         <div className="account">
           <div className="avatar">{(session.email||"M")[0].toUpperCase()}</div>
@@ -348,8 +347,8 @@ export default function Studio() {
           <button className="mobileMark" onClick={()=>open("Overview")} aria-label={t("Overview")}><img alt="" src="/media/mivan-crest.webp"/></button>
           <button className="searchbox" aria-label={t("quick")} onClick={()=>{find("");show("search");}}><Search/><span>{t("quick")}</span><kbd dir="ltr">Ctrl K</kbd></button>
           <div className="tools">
-            <a className="website" target="_blank" rel="noreferrer" aria-label={t("site")} href={pageHref(contentLang,pageScope!==null?pageScope:section==="CatalogProducts"?"products":section==="Articles"?"news":"")}><ExternalLink/><span>{t("site")}</span></a>
-            <Switch/><button aria-label={t("secureSignIn")} className="icon help" onClick={()=>show("info")}><Info/></button>
+            <a className="website" target="_blank" rel="noreferrer" aria-label={t("site")} href={pageHref(contentLang,pageScope!==null?pageScope:catalogTools.includes(section)?"products":"")}><ExternalLink/><span>{t("site")}</span></a>
+            <Switch/>{(availableSiteTools.length>0||has("catalog.restricted"))&&<button className="icon" type="button" title={t("navWebsiteTools")} aria-label={t("navWebsiteTools")} onClick={()=>show("tools")}><Settings size={18}/></button>}<button aria-label={t("secureSignIn")} className="icon help" onClick={()=>show("info")}><Info/></button>
           </div>
         </header>
         <main>
@@ -358,8 +357,8 @@ export default function Studio() {
               {row&&<button className="link" onClick={()=>pageScope!==null?openPage(pageScope):open(section)}><Back/>{t(pageScope!==null?sitePage(pageScope)?.[1]||"Pages":section)}</button>}
               <h1>{row?t(row.id?(editable?"edit":"view"):"new")+" · "+t(section):t(home?"dashboard":scoped?sitePage(pageScope)?.[1]||"Pages":section)}</h1>
             </div>
-            {!row&&!scoped&&(home?anyCreate:canCreate(section))&&<button className="primary create" onClick={()=>home?show("add"):create(section)}>
-              <Plus/>{t(home?"create":section==="Products"?"addProduct":"new")}
+            {!row&&!scoped&&(!home&&canCreate(section))&&<button className="primary create" onClick={()=>create(section)}>
+              <Plus/>{t(section==="CatalogProducts"?"addProduct":"new")}
             </button>}
           </div>
           {!row&&error&&<p role="alert" className="api-error" dir="auto">{error}</p>}
@@ -437,6 +436,7 @@ export default function Studio() {
             </form>
           ) : (
             <section className="card records">
+              {catalogScreen&&<div className="catalog-toolstrip"><button className="link" type="button" onClick={()=>open("CatalogProducts")}>{t("productList")}</button><button type="button" className="link" onClick={()=>open("CatalogGroups")}>{t("mainCategories")}</button><button type="button" className="link" onClick={()=>show("catalogTools")}>{t("catalogDetails")}</button></div>}
               {section==="Settings"&&<EditorialControls {...{section,session,contentLang}}/>}
               <div className="filters">
                 <label><Search/><input type="search" aria-label={t("search")} placeholder={t("search")} value={q} maxLength={200} onChange={event=>{search(event.target.value);go(0);}}/></label>
@@ -462,7 +462,7 @@ export default function Studio() {
         </main>
       </div>
       {notice&&<div className="toast" role="status"><Check/>{t(notice)}</div>}
-      {modal&&<Modal close={()=>show("")} title={t(({add:"create",search:"quick",delete:"confirm",info:"secureSignIn",publish:"publish",unpublish:"unpublish",preview:"previewDraft"})[modal])}>
+      {modal&&<Modal close={()=>show("")} title={t(({add:"create",search:"quick",delete:"confirm",info:"secureSignIn",publish:"publish",unpublish:"unpublish",preview:"previewDraft",tools:"navWebsiteTools",catalogTools:"catalogDetails"})[modal])}>
         {modal==="preview"?<div className="draft-preview" lang={contentLang} dir={contentLang==="ar"?"rtl":"ltr"}>
           <p className="note" dir="auto">{t("privatePreviewNote")}</p>
           <h3>{row?.[contentLang]||"—"}</h3>
@@ -475,15 +475,16 @@ export default function Studio() {
             <div className="buttons"><button onClick={()=>show("")}>{t("cancel")}</button>
               <button className={modal==="delete"?"danger":"primary"} disabled={busy} onClick={()=>commit(modal)}>{t(modal==="delete"?"remove":modal)}</button>
             </div>
-          </div>:modal==="add"?<div className="options">
-            {["Products","Articles","Pages","Media","Videos","Catalogs","Inquiries","Users","Roles"].filter(canCreate).map(g=><button key={g} onClick={()=>create(g)}><Icon name={g}/>{t(g)}</button>)}
+          </div>:modal==="tools"||modal==="catalogTools"?<div className="options">
+            {(modal==="tools"?availableSiteTools:catalogTools.filter(g=>allowed.includes(g))).map(g=><button key={g} onClick={()=>open(g)}><Icon name={g}/>{t(g)}</button>)}
+            {modal==="tools"&&has("catalog.restricted")&&<button onClick={()=>open("RestrictedCatalog")}><Icon name="RestrictedCatalog"/>{t("RestrictedCatalog")}</button>}
           </div>:<>
             <input autoFocus type="search" placeholder={t("search")} maxLength={200} value={query} onChange={event=>find(event.target.value)}/>
             <div className="results">
               {allowed.includes("Pages")&&navGroups.flatMap(g=>g.items).filter(i=>Object.hasOwn(i,"path")&&normalize(t(i.label)+" "+i.path).includes(normalize(query))).map(i=><button key={"page:"+i.path} onClick={()=>openPage(i.path)}><Icon name={i.icon}/>{t(i.label)}</button>)}
-              {allowed.filter(g=>normalize(g+" "+t(g)).includes(normalize(query))).map(g=><button key={g} onClick={()=>open(g)}><Icon name={g}/>{t(g)}</button>)}
-              {quickRows.map(x=><button key={x.id} onClick={()=>choose(x)}><Icon name={x.module}/><span dir="auto">{x[field].slice(0,60)}</span><small>{t(x.module)}</small></button>)}
-              {query&&!quickRows.length&&!allowed.some(g=>normalize(g+" "+t(g)).includes(normalize(query)))&&!navGroups.flatMap(g=>g.items).some(i=>Object.hasOwn(i,"path")&&normalize(t(i.label)+" "+i.path).includes(normalize(query)))&&<p>{t("empty")}</p>}
+              {visibleSearchModules.filter(g=>normalize(g+" "+t(g)).includes(normalize(query))).map(g=><button key={g} onClick={()=>open(g)}><Icon name={g}/>{t(g)}</button>)}
+              {quickRows.filter(x=>visibleSearchModules.includes(x.module)).map(x=><button key={x.id} onClick={()=>choose(x)}><Icon name={x.module}/><span dir="auto">{x[field].slice(0,60)}</span><small>{t(x.module)}</small></button>)}
+              {query&&!quickRows.length&&!visibleSearchModules.some(g=>normalize(g+" "+t(g)).includes(normalize(query)))&&!navGroups.flatMap(g=>g.items).some(i=>Object.hasOwn(i,"path")&&normalize(t(i.label)+" "+i.path).includes(normalize(query)))&&<p>{t("empty")}</p>}
             </div>
           </>}
       </Modal>}

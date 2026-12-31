@@ -248,39 +248,18 @@ export function Table({ items, choose, write, compact = false }) {
     </div>
   );
 }
-export function Overview({rows,counts={},statusCounts={},allowed=[],open,openPage,choose,canWrite,navGroups=[]}) {
-  const {lang,num,t}=useContext(Locale);
+export function Overview({allowed=[],open,openPage,navGroups=[]}) {
+  const {lang,t}=useContext(Locale);
   const Arrow=lang==="en"?ChevronRight:ChevronLeft;
-  const live=statusCounts.published||0,draft=statusCounts.draft||0;
-  const metric=["Pages","CatalogProducts","Articles","Inquiries"].filter(k=>allowed.includes(k));
-  const groups=navGroups.filter(g=>["home","about","products","manufacturing","news","morePages"].includes(g.id));
-  const primaryGroups=groups.map(g=>({...g,items:g.id==="products"?g.items.filter(i=>i.module==="CatalogProducts"):g.items}));
-  const latest=[...rows].sort((a,b)=>(b.updatedAt||"").localeCompare(a.updatedAt||"")).slice(0,5);
   return <div className="studio-overview">
-    <div className="metrics">
-      {metric.map(k=><button key={k} className="card metric" onClick={()=>open(k)}>
-        <span className={"tile "+k}><Icon name={k} size={22}/></span>
-        <span>{t(k==="CatalogProducts"?"navProducts":k==="Pages"?"navAllPages":k)}<b>{Number.isInteger(counts[k])?num(counts[k]):"—"}</b></span><Arrow className="edge"/>
-      </button>)}
-    </div>
-    {primaryGroups.length>0&&<section className="card studio-directory">
+    {navGroups.length>0&&<section className="card studio-directory">
       <div className="line"><h2>{t("pageDirectory")}</h2><span className="directory-caption">{t("quickAccess")}</span></div>
-      <div className="directory-grid">{primaryGroups.map(g=><div key={g.id} className="directory-group">
+      <div className="directory-grid">{navGroups.map(g=><div key={g.id} className="directory-group">
         <div className="directory-head"><Icon name={g.icon} size={19}/><strong>{t(g.label)}</strong></div>
         <div className="directory-links">{g.items.map(item=><button type="button" key={item.module||item.path||"home"} onClick={()=>Object.hasOwn(item,"path")?openPage(item.path):open(item.module)}>
           <span>{t(item.label)}</span><Arrow size={15}/>
         </button>)}</div>
       </div>)}</div>
-    </section>}
-    {Number.isInteger(counts.Pages)&&allowed.includes("Pages")&&<div className="card status-strip"><strong>{t("activity")}</strong>
-      <div><i className="published-dot"/>{t("published")}<b>{num(live)}</b></div><div><i className="draft-dot"/>{t("draft")}<b>{num(draft)}</b></div>
-    </div>}
-    {latest.length>0&&<section className="card recent-card">
-      <div className="line"><h2>{t("recentContent")}</h2></div>
-      <div>{latest.map(item=><button key={item.id} className="recent-row" onClick={()=>choose(item)}>
-        <span className="recent-icon"><Icon name={item.module}/></span><span className="recent-label"><strong dir="auto">{item[lang==="ar"?"ar":"en"]}</strong><small>{t(item.module)}</small></span>
-        <span className={"badge "+item.status}>{t(item.status)}</span><span aria-label={t(canWrite(item.module)?"edit":"view")}><ArrowUpRight size={17}/></span>
-      </button>)}</div>
     </section>}
   </div>;
 }

@@ -4,7 +4,7 @@
  * Only published snapshots supply factual/editorial copy. Bundled routing and media may preserve layout, never demo copy.
  */
 import { cache } from "react";
-import {isRetiredPage} from "./retired-pages.js";
+import {isRetiredPage,isMainSitePage,MAIN_SITE_PAGES} from "./retired-pages.js";
 import {projectCatalog,catalogModules,catalogTitle,catalogDescription,catalogTranslationReady} from "./catalog-content.js";
 import {loadNewsEditorial,projectNewsEditorial,isNewsPath} from "./news-content.js";
 import {buildFinalNavigation,NAV,MAIN_MENU_NAME} from "./final-navigation.js";
@@ -155,10 +155,10 @@ export function projectPublicSite(records = [], manifest = null, connected = fal
     return match?.asset || null;
   };
   const mediaOf = (r, kind) => r && (mediaFor(r.asset, kind) || mediaFor(r.fields.media, kind) || list(r.fields.media).map(v => mediaFor(v,kind)).find(Boolean));
-  const pageRecords = byModule("Pages").filter(r => publicPath(r.fields.path) !== null&&!isRetiredPage(r.fields.path));
+  const pageRecords = byModule("Pages").filter(r => publicPath(r.fields.path) !== null&&isMainSitePage(r.fields.path));
   const pages = Object.fromEntries(pageRecords.map(r => [r.fields.path, r]));
   const pageById = Object.fromEntries(pageRecords.map(r => [r.id, r.fields.path]));
-  const routeSet = new Set([...routes,...Object.keys(pages),...manufacturingPaths,"news"].filter(path=>!isRetiredPage(path)));
+  const routeSet = new Set([...MAIN_SITE_PAGES,...routes.filter(path=>path==="production"||path==="drinks"||path.startsWith("drinks/"))]);
   const catalog=projectCatalog(records,mediaFor);
   catalog.routes.forEach(path=>routeSet.add(path));
   const livePaths=new Set(Object.keys(pages));
@@ -206,7 +206,7 @@ export function projectPublicSite(records = [], manifest = null, connected = fal
   for(const product of catalog.products){productById[product.id]=product.path;livePaths.add(product.path);}
   for(const path of catalog.routes)if(path!=="products")livePaths.add(path);
   const news=projectNewsEditorial(editorialFeed,{mediaFor,productById});
-  news.routes.forEach(path=>{routeSet.add(path);livePaths.add(path)});
+  // News records remain recoverable but the public news routes are retired.
   const normalizedArticles = articles.map(a => ({...a, image: media(a.image)}));
   for (const record of byModule("Articles").filter(r => slug(r.fields.slug))) {
     const f = record.fields;
@@ -228,7 +228,7 @@ export function projectPublicSite(records = [], manifest = null, connected = fal
       publicationDate:str(f.publicationDate || f.publishedAt),
     };
     if (idx >= 0) normalizedArticles[idx] = a; else normalizedArticles.push(a);
-    routeSet.add("articles/" + a.slug); livePaths.add("articles/"+a.slug);
+    // Legacy article routes are retired as well.
   }
   const href = (value) => {
     const path = publicPath(value);
@@ -426,7 +426,7 @@ export function pageSeo(site,path,l) {
   const isCatalog=site.catalog?.routes.includes(path), isNews=site.news?.routes.includes(path), isManufacturing=manufacturingPaths.includes(path);
   const isLegacy=site.finalMode && (path==="production"||path==="quality"||path==="drinks"||path.startsWith("drinks/")||path==="articles"||path.startsWith("articles/"));
   const eligible=ready;
-  const indexable=!isRetiredPage(path)&&!preview && !inactiveLegacyNews && !isLegacy && eligible && site.translationReady(path,l) && path!=="trade/thank-you" && page?.fields.indexable!==false && f.indexable!==false && f.robots?.index!==false && manifest?.indexable!==false && canonical===path;
+  const indexable=site.routes.includes(path)&&!isRetiredPage(path)&&!preview && !inactiveLegacyNews && !isLegacy && eligible && site.translationReady(path,l) && path!=="trade/thank-you" && page?.fields.indexable!==false && f.indexable!==false && f.robots?.index!==false && manifest?.indexable!==false && canonical===path;
   const follow=!isRetiredPage(path)&&!preview && f.robots?.follow!==false && manifest?.robots?.follow!==false;
   const modified=manifest?.lastModified || row?.updatedAt || page?.updatedAt;
   return {title,description,image,canonical,indexable,follow,lastModified:typeof modified==="string" && !Number.isNaN(Date.parse(modified)) ? modified : null,

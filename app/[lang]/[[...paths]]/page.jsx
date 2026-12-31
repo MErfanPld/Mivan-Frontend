@@ -6,7 +6,7 @@ import FinalNavigation from "../../FinalNavigation";
 import ProductCatalog from "../../ProductCatalog";
 import {Manufacturing} from "../../Manufacturing";
 import {manufacturingPaths} from "../../manufacturing-copy";
-import {NewsInsights,SocialLinks} from "../../NewsInsights";
+import {SocialLinks} from "../../NewsInsights";
 import {NAV} from "../../final-navigation";
 import {isRetiredPage} from "../../retired-pages";
 import {Film} from "../../interactions";
@@ -72,7 +72,7 @@ function ApprovedPage({l,path,site}){
 }
 function Sitemap({l,site}){
  // Home is removed from the header, not from the sitemap or its URL.
- const groups=[{path:"",title:NAV[""],children:[]},...site.finalNav.main];
+ const groups=site.finalNav.main;
  const listed=new Set();const scan=nodes=>nodes.forEach(n=>{listed.add(n.path);scan(n.children||[])});scan(groups);scan(site.finalNav.legal);
  const extra=site.routes.filter(p=>p&&p!=="sitemap"&&p!=="trade/thank-you"&&!listed.has(p)&&pageSeo(site,p,l).indexable);
  const links=nodes=><ul>{nodes.map(n=><li key={n.path}><SiteLink href={url(l,n.path)}>{n.title[l]||n.title.en}</SiteLink>{n.children?.length>0&&links(n.children)}</li>)}</ul>;
@@ -106,8 +106,8 @@ export default async function Page({params}){
  if(path==="production")permanentRedirect(url(l,"manufacturing-technology"));
  if(path==="drinks"||path.startsWith("drinks/")){const slug=path.split("/").at(-1),match=site.catalog.products.find(x=>x.path.endsWith("/product/"+slug));permanentRedirect(url(l,match?.path||"products"));}
  if(path==="articles"||path.startsWith("articles/")){const slug=path.split("/").at(-1),match=site.news.articles.find(x=>x.slug===slug);permanentRedirect(url(l,match?.path||"news"));}
- const seo=pageSeo(site,path,l),ready=contentReady(site,path,l),newCatalog=site.catalog.routes.includes(path),newNews=site.news.routes.includes(path);
- const view=newCatalog?<ProductCatalog l={l} catalog={site.catalog} path={path}/>:!ready?<PendingPage l={l} path={path} site={site}/>:!path?<Home l={l} site={site}/>:newNews?<NewsInsights l={l} path={path} site={site}/>:manufacturingPaths.includes(path)?<Manufacturing l={l} path={path} site={site}/>:path==="sitemap"?<Sitemap l={l} site={site}/>:path==="trade/thank-you"?<ThankYou l={l}/>:companyProfile.pages[path]?<CompanyProfile l={l} path={path} site={site}/>:<ApprovedPage l={l} path={path} site={site}/>;
+ const seo=pageSeo(site,path,l),ready=contentReady(site,path,l),newCatalog=site.catalog.routes.includes(path);
+ const view=newCatalog?<ProductCatalog l={l} catalog={site.catalog} path={path}/>:!ready?<PendingPage l={l} path={path} site={site}/>:!path?<Home l={l} site={site}/>:manufacturingPaths.includes(path)?<Manufacturing l={l} path={path} site={site}/>:path==="sitemap"?<Sitemap l={l} site={site}/>:path==="trade/thank-you"?<ThankYou l={l}/>:companyProfile.pages[path]?<CompanyProfile l={l} path={path} site={site}/>:<ApprovedPage l={l} path={path} site={site}/>;
  const article=site.news.byPath[path],product=site.catalog.nodes[path]?.kind==="product"?site.catalog.nodes[path]:null;
  const image=ready?(product?.media?.[0]||product?.skus?.[0]?.media?.[0]||article?.image||null):null;
  return <>

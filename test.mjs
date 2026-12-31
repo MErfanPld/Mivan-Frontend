@@ -88,7 +88,7 @@ import "./public-content.test.mjs";
 
 test("studio CMS pagination and search omit retired pages without deleting stored rows",async()=>{
  const old=globalThis.fetch;
- const rows=Array.from({length:103},(_,i)=>({id:String(i),module:"Pages",en:"Page "+i,ar:"صفحة",fields:{path:i===0?"cookies":i===101?"trade/export":"active-"+i}}));
+ const rows=Array.from({length:103},(_,i)=>({id:String(i),module:"Pages",en:"Page "+i,ar:"صفحة",fields:{path:i===0?"cookies":i===101?"trade/export":"products/active-"+i}}));
  const calls=[];
  globalThis.fetch=async (url,options)=>{
   calls.push([url,options.method]);

@@ -6,23 +6,21 @@ import {MAIN_PATHS,ABOUT_PATHS,MANUFACTURING_PATHS,LEGAL_PATHS} from "./app/fina
 import {visibleGroups,sitePages,groupFor,scopeRows,listAllRecords,pageHref,systemPaths} from "./app/dashboard/navigation.js";
 import {RETIRED_PAGES,isRetiredStudioModule} from "./app/retired-pages.js";
 import {translator} from "./app/dashboard/locale.js";
-test("all admin modules remain reachable, limited by actual permissions",()=>{
-  const admin=allowedModules(["content.read","content.write","accounts.manage","inquiries.manage"]);
-  for(const grants of [admin,allowedModules(["accounts.manage"]),allowedModules(["content.read"]),allowedModules(["inquiries.manage"]),[]]){
-    const actual=visibleGroups(grants).flatMap(g=>g.items).filter(i=>i.module).map(i=>i.module);
-    assert.deepEqual(new Set(actual),new Set(grants));
-    assert.equal(new Set(actual).size,actual.length);
-    if(!grants.includes("Pages"))assert.ok(visibleGroups(grants).flatMap(g=>g.items).every(i=>!Object.hasOwn(i,"path")));
-  }
-  assert.deepEqual(new Set(admin),new Set(groups.filter(m=>!isRetiredStudioModule(m))));
-});
+test("sidebar contains only core pages and one products entry under actual grants",()=>{
+ const admin=allowedModules(["content.read","content.write","accounts.manage","inquiries.manage"]);
+ const modules=visibleGroups(admin).flatMap(g=>g.items).filter(i=>i.module).map(i=>i.module);
+ assert.deepEqual(modules,["CatalogProducts"]);
+ assert.deepEqual(visibleGroups(admin).map(g=>g.id),["home","about","products","manufacturing","morePages"]);
+ assert.deepEqual(visibleGroups(["Users","Roles"]),[]);
+ assert.deepEqual(visibleGroups([]),[]);
+}); 
 test("canonical site paths are represented exactly; redirect aliases excluded",()=>{
   const paths=sitePages.map(p=>p[0]);
   assert.equal(new Set(paths).size,paths.length);
   for(const path of [...ABOUT_PATHS,...MANUFACTURING_PATHS,...LEGAL_PATHS,"","sitemap","trade/thank-you"])assert.ok(paths.includes(path),path);
   assert.ok(RETIRED_PAGES.every(p=>!paths.includes(p)));
   assert.ok(!paths.includes("drinks")&&!paths.includes("production")&&!paths.includes("quality")&&!paths.includes("articles"));
-  assert.deepEqual(MAIN_PATHS,["story","products","manufacturing-technology","news"]);
+  assert.deepEqual(MAIN_PATHS,["","story","products","manufacturing-technology","contact"]);
   assert.equal(groupFor("Pages","story"),"about");
   assert.equal(groupFor("Pages",""),"home");
   assert.equal(pageHref("ar",""),"/ar/");

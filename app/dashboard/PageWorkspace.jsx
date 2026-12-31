@@ -1,6 +1,6 @@
 "use client";
 import {useContext} from "react";
-import {ExternalLink, Plus, ArrowUpRight} from "lucide-react";
+import {ExternalLink, Plus} from "lucide-react";
 import {Locale,Icon,Table} from "./ui";
 import {sitePage,systemPaths,pageModules,pageHref} from "./navigation.js";
 
@@ -33,8 +33,5 @@ export function PageWorkspace({path,records,loading,loadError,allowed,choose,can
         <div>{optionalEmpty.map(module=><button key={module} type="button" className="link" onClick={()=>create(module,path,main.id)}><Plus size={15}/>{t(module)}</button>)}</div>
       </div>}
     </>}
-    {path==="quality-certifications"&&allowed.includes("Certificates")&&<button className="card scoped-jump" onClick={()=>open("Certificates")}><Icon name="Certificates"/>{t("Certificates")}<ArrowUpRight size={17}/></button>}
-    {path==="manufacturing-technology"&&allowed.includes("Factory")&&<button className="card scoped-jump" onClick={()=>open("Factory")}><Icon name="Factory"/>{t("Factory")}<ArrowUpRight size={17}/></button>}
-    {path==="catalogs"&&allowed.includes("Catalogs")&&<button className="card scoped-jump" onClick={()=>open("Catalogs")}><Icon name="Catalogs"/>{t("Catalogs")}<ArrowUpRight size={17}/></button>}
   </div>
 }
