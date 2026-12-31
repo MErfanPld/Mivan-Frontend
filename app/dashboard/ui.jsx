@@ -39,6 +39,8 @@ import {
   Monitor,
   Play,
   LockKeyhole,
+  Home,
+  ArrowUpRight,
 } from "lucide-react";
 import { languages } from "./locale";
 import { CONTENT_LANGUAGES, translationCoverage } from "./translations";
@@ -46,6 +48,14 @@ import { editorialModule } from "../api";
 export const Locale = createContext(null);
 export const icons = {
   Overview: LayoutDashboard,
+  CatalogProducts: Package,
+  CatalogGroups: Boxes,
+  CatalogSubgroups: FolderTree,
+  CatalogBrands: FileBadge,
+  CatalogSKUs: Box,
+  CatalogFields: SlidersHorizontal,
+  CatalogDocuments: BookOpen,
+  RestrictedCatalog: LockKeyhole,
   Pages: Files,
   Sections: Layers,
   Menus: FolderTree,
@@ -238,132 +248,39 @@ export function Table({ items, choose, write, compact = false }) {
     </div>
   );
 }
-export function Overview({ rows, counts = {}, statusCounts = {}, allowed = [], open, choose, write }) {
-  const { lang, num, t } = useContext(Locale),
-    Arrow = lang === "en" ? ChevronRight : ChevronLeft;
-  const records = (k) => rows.filter((x) => x.module === k),
-    can = (k) => allowed.includes(k);
-  const [preview, setPreview] = useState(false);
-  const live = statusCounts.published || 0, draft = statusCounts.draft || 0, total = live + draft;
-  const metric = ["CatalogProducts", "Pages", "Articles", "Media", "Inquiries"].filter(can).slice(0,4);
-  return (
-    <>
-      <div className="metrics">
-        {metric.map((k) => (
-          <button key={k} className="card metric" onClick={() => open(k)}>
-            <span className={"tile " + k}>
-              <Icon name={k} size={23} />
-            </span>
-            <span>
-              {t(k)}
-              <b>{num(counts[k] || 0)}</b>
-            </span>
-            <Arrow className="edge" />
-          </button>
-        ))}
-      </div>
-      <div className="overview">
-        {can("CatalogProducts") && <section className="card products">
-          <div className="line">
-            <h2>{t("productList")}</h2>
-            <button className="link" onClick={() => open("CatalogProducts")}>
-              {t("seeAll")}
-              <Arrow />
-            </button>
-          </div>
-          <Table
-            items={records("CatalogProducts").slice(0, 5)}
-            choose={choose}
-            compact
-            write={write}
-          />
-          {!records("CatalogProducts").length && (
-            <p className="empty">{t("nothing")}</p>
-          )}
-        </section>}
-        <div className="rail">
-          {can("Videos") && <section className="filmCard">
-            <img src="/media/film-story.webp" alt="" />
-            <button
-              className="playFilm"
-              aria-label={t("preview")}
-              onClick={() => setPreview(true)}
-            >
-              <Play size={16} fill="currentColor" />
-            </button>
-            <div>
-              <h2>{t("films")}</h2>
-              <button onClick={() => open("Videos")}>
-                {t("manage")}
-                <Arrow />
-              </button>
-            </div>
-          </section>}
-          {preview && (
-            <Modal title={t("films")} close={() => setPreview(false)}>
-              <video
-                controls
-                autoPlay
-                playsInline
-                muted
-                src="/media/film-story.mp4"
-              />
-            </Modal>
-          )}
-          {can("Pages") && <section className="card stats">
-            <h2>{t("activity")}</h2>
-            <div className="chart">
-              <div
-                className="ring"
-                style={{
-                  "--value": (live / (total || 1)) * 100 + "%",
-                }}
-              >
-                <span>
-                  <b>{num(total)}</b>
-                  {t("total")}
-                </span>
-              </div>
-              <div className="legend">
-                {[
-                  ["published", live],
-                  ["draft", draft],
-                ].map(([k, n]) => (
-                  <div key={k}>
-                    <i className={k} />
-                    {t(k)}
-                    <b>{num(n)}</b>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </section>}
-        </div>
-      </div>
-      {can("Media") && <section className="card library">
-        <div className="line">
-          <h2>{t("Media")}</h2>
-          <button className="link" onClick={() => open("Media")}>
-            {t("seeAll")}
-            <Arrow />
-          </button>
-        </div>
-        <div className="filmstrip">
-          {records("Media")
-            .filter((x) => x.asset)
-            .slice(0,6)
-            .map((x) => (
-              <button
-                key={x.id}
-                aria-label={x[lang === "ar" ? "ar" : "en"]}
-                title={x.en}
-                onClick={() => choose(x)}
-              >
-                <Preview mini src={x.asset} mime={JSON.parse(x.fields).mime} module={x.module} />
-              </button>
-            ))}
-        </div>
-      </section>}
-    </>
-  );
+export function Overview({rows,counts={},statusCounts={},allowed=[],open,openPage,choose,canWrite,navGroups=[]}) {
+  const {lang,num,t}=useContext(Locale);
+  const Arrow=lang==="en"?ChevronRight:ChevronLeft;
+  const live=statusCounts.published||0,draft=statusCounts.draft||0;
+  const metric=["Pages","CatalogProducts","Articles","Inquiries"].filter(k=>allowed.includes(k));
+  const groups=navGroups.filter(g=>["home","about","products","manufacturing","news","morePages"].includes(g.id));
+  const primaryGroups=groups.map(g=>({...g,items:g.id==="products"?g.items.filter(i=>i.module==="CatalogProducts"):g.items}));
+  const latest=[...rows].sort((a,b)=>(b.updatedAt||"").localeCompare(a.updatedAt||"")).slice(0,5);
+  return <div className="studio-overview">
+    <div className="metrics">
+      {metric.map(k=><button key={k} className="card metric" onClick={()=>open(k)}>
+        <span className={"tile "+k}><Icon name={k} size={22}/></span>
+        <span>{t(k==="CatalogProducts"?"navProducts":k==="Pages"?"navAllPages":k)}<b>{Number.isInteger(counts[k])?num(counts[k]):"—"}</b></span><Arrow className="edge"/>
+      </button>)}
+    </div>
+    {primaryGroups.length>0&&<section className="card studio-directory">
+      <div className="line"><h2>{t("pageDirectory")}</h2><span className="directory-caption">{t("quickAccess")}</span></div>
+      <div className="directory-grid">{primaryGroups.map(g=><div key={g.id} className="directory-group">
+        <div className="directory-head"><Icon name={g.icon} size={19}/><strong>{t(g.label)}</strong></div>
+        <div className="directory-links">{g.items.map(item=><button type="button" key={item.module||item.path||"home"} onClick={()=>Object.hasOwn(item,"path")?openPage(item.path):open(item.module)}>
+          <span>{t(item.label)}</span><Arrow size={15}/>
+        </button>)}</div>
+      </div>)}</div>
+    </section>}
+    {Number.isInteger(counts.Pages)&&allowed.includes("Pages")&&<div className="card status-strip"><strong>{t("activity")}</strong>
+      <div><i className="published-dot"/>{t("published")}<b>{num(live)}</b></div><div><i className="draft-dot"/>{t("draft")}<b>{num(draft)}</b></div>
+    </div>}
+    {latest.length>0&&<section className="card recent-card">
+      <div className="line"><h2>{t("recentContent")}</h2></div>
+      <div>{latest.map(item=><button key={item.id} className="recent-row" onClick={()=>choose(item)}>
+        <span className="recent-icon"><Icon name={item.module}/></span><span className="recent-label"><strong dir="auto">{item[lang==="ar"?"ar":"en"]}</strong><small>{t(item.module)}</small></span>
+        <span className={"badge "+item.status}>{t(item.status)}</span><span aria-label={t(canWrite(item.module)?"edit":"view")}><ArrowUpRight size={17}/></span>
+      </button>)}</div>
+    </section>}
+  </div>;
 }

@@ -13,53 +13,8 @@ import EditorialControls from "./EditorialControls";
 import RestrictedCatalog from "./RestrictedCatalog";
 import {catalogModules} from "../catalog-content.js";
 import { CONTENT_LANGUAGES, translationCoverage, fieldsForLanguage } from "./translations";
-const navigation = [
-  [
-    "content",
-    [
-      "Pages",
-      "Articles",
-      "Media",
-      "Menus",
-      "Sections",
-      "Videos",
-      "Banners",
-      "Sliders",
-    ],
-  ],
-  [
-    "business",
-    [
-      ...catalogModules,
-      "Products",
-      "Categories",
-      "Flavors",
-      "Packaging",
-      "Specifications",
-      "Catalogs",
-      "Factory",
-      "Production",
-      "Certificates",
-      "Inquiries",
-    ],
-  ],
-  ["system", ["SEO", "Settings", "Users", "Roles"]],
-];
-const clusters = {
-  Pages: ["Pages", "Sections", "Menus"],
-  CatalogGroups: catalogModules,
-  Products: [
-    "Products",
-    "Categories",
-    "Flavors",
-    "Packaging",
-    "Specifications",
-  ],
-  Videos: ["Videos", "Banners", "Sliders"],
-  Factory: ["Factory", "Production", "Certificates"],
-  Users: ["Users", "Roles"],
-};
-const subitems = Object.values(clusters).flatMap((x) => x.slice(1));
+import {visibleGroups,groupFor,sitePage,pageModules,scopeRows,listAllRecords,pageHref,systemPaths} from "./navigation.js";
+import {PageWorkspace} from "./PageWorkspace";
 const normalize = (s) =>
   s.toLocaleLowerCase().replaceAll("ي", "ی").replaceAll("ك", "ک").trim();
 const emptyOverview = { rows:[], counts:{}, statusCounts:{draft:0,published:0} };
@@ -96,6 +51,8 @@ export default function Studio() {
     [modal,show] = useState(""),
     [drawer,toggle] = useState(false),
     [expanded,expand] = useState(""),
+    [pageScope,setPageScope]=useState(null),
+    [scopedRecords,setScopedRecords]=useState([]),
     [query,find] = useState(""),
     [quickRows,setQuickRows] = useState([]),
     [notice,notify] = useState(""),
@@ -107,6 +64,8 @@ export default function Studio() {
   const has = (grant) => grants.includes(grant);
   const allowed = allowedModules(grants);
   const home=section==="Overview", side=useRef(null);
+  const scoped=pageScope!==null&&!row;
+  const navGroups=visibleGroups(allowed);
   const restricted=section==="RestrictedCatalog";
   const canWrite = (g) => allowed.includes(g) && (
     g==="Inquiries" ? has("inquiries.manage") :
@@ -170,14 +129,14 @@ export default function Studio() {
   function failed(error) {
     if(error?.name==="AbortError")return;
     if(error?.status===401){
-      setSession(null);edit(null);setFile(null);setList({count:0,results:[]});setOverview(emptyOverview);mark(false);show("");
+      setPageScope(null);setScopedRecords([]);setSession(null);edit(null);setFile(null);setList({count:0,results:[]});setOverview(emptyOverview);mark(false);show("");
       warn(t("sessionExpired"));return;
     }
     const fields = error?.fields && Object.entries(error.fields).map(([field,messages]) => field+": "+(Array.isArray(messages)?messages.join("; "):String(messages))).join("\n");
     warn((error?.message || t("storage")) + (fields?"\n"+fields:""));
   }
   useEffect(()=>{
-    if(!session || row || (section!=="Overview"&&!allowed.includes(section))) return;
+    if(!session || row || scoped || (section!=="Overview"&&!allowed.includes(section))) return;
     const controller=new AbortController();
     setLoading(true);
     const timer=setTimeout(async()=>{
@@ -193,7 +152,18 @@ export default function Studio() {
       finally{if(!controller.signal.aborted)setLoading(false);}
     },q&&!home?250:0);
     return()=>{clearTimeout(timer);controller.abort();};
-  },[session,section,row?.id,revision,q,status,page,sort]);
+  },[session,section,row?.id,revision,q,status,page,sort,scoped]);
+  useEffect(()=>{
+    if(!session||!scoped||!allowed.includes("Pages"))return;
+    if(systemPaths.has(pageScope)){setLoading(false);setScopedRecords([]);return;}
+    const controller=new AbortController();
+    setLoading(true);setScopedRecords([]);
+    Promise.all([...pageModules.filter(m=>allowed.includes(m)).map(m=>listAllRecords(api.list,m,controller.signal)),...["Pages","SEO"].filter(m=>allowed.includes(m)).map(m=>listAllRecords(api.list,m,controller.signal,"archived"))])
+      .then(results=>{if(!controller.signal.aborted)setScopedRecords(scopeRows(results.flat(),pageScope));})
+      .catch(e=>{if(!controller.signal.aborted)failed(e);})
+      .finally(()=>{if(!controller.signal.aborted)setLoading(false);});
+    return()=>controller.abort();
+  },[session,scoped,pageScope,revision]);
   useEffect(()=>{
     if(!session||!row)return;
     const controller=new AbortController();
@@ -229,7 +199,7 @@ export default function Studio() {
     wait(true);warn("");
     try {
       const value=await api.login(email,password);
-      setSession(value);select("Overview");setRevision(x=>x+1);warn("");
+      setSession(value);select("Overview");setPageScope(null);setRevision(x=>x+1);warn("");
     } catch(error){failed(error);}
     finally{wait(false);}
   }
@@ -238,29 +208,36 @@ export default function Studio() {
     wait(true);warn("");
     try{
       await api.logout();
-      setSession(null);edit(null);setFile(null);mark(false);select("Overview");
+      setSession(null);edit(null);setFile(null);mark(false);select("Overview");setPageScope(null);setScopedRecords([]);
       setOverview(emptyOverview);setList({count:0,results:[]});setRoles([]);setAccounts([]);setMedia([]);
     }catch(error){failed(error);}finally{wait(false);}
   }
-  function open(g,item=null,force=false){
+  function open(g,item=null,force=false,scope=null){
     if(g!=="Overview"&&!allowed.includes(g)&&!(g==="RestrictedCatalog"&&has("catalog.restricted")))return false;
     if(!force&&dirty&&!confirm(t("discard")))return false;
-    select(g);search("");filter("");go(0);order("recent");edit(item);setFile(null);setContentLang(lang==="ar"?"ar":"en");mark(false);warn("");show("");toggle(false);
+    select(g);setPageScope(scope);if(scope!==pageScope)setScopedRecords([]);if(scope!==null&&!item)setLoading(true);search("");filter("");go(0);order("recent");edit(item);setFile(null);setContentLang(lang==="ar"?"ar":"en");mark(false);warn("");show("");toggle(false);
     setList({count:0,results:[]});
-    expand(Object.keys(clusters).find(k=>clusters[k].includes(g))||"");
+    expand(groupFor(g,scope));
     window.scrollTo(0,0);
     return true;
   }
+  function openPage(path){return open("Pages",null,false,path);}
   async function choose(item){
     if(!allowed.includes(item.module))return;
     if(dirty&&!confirm(t("discard")))return;
     wait(true);warn("");
-    try { const fresh=await api.get(item.id,item.module);open(item.module,fresh,true); }
+    try { const fresh=await api.get(item.id,item.module);open(item.module,fresh,true,pageScope); }
     catch(error){failed(error);}finally{wait(false);}
   }
-  function create(g){
+  function create(g,path=null,pageId=null){
     if(!canCreate(g))return;
-    open(g,{module:g,id:"",en:"",ar:"",fr:"",ru:"",fields:JSON.stringify(templates[g]||{},null,2),asset:"",status:g==="Inquiries"?"new":accountModule(g)?"published":"draft"});
+    const fields={...(templates[g]||{})};
+    if(path!==null){
+      if(g==="Videos"){if(pageId)fields.page=pageId;}
+      else fields.path=path;
+      if(g==="Sections"&&pageId)fields.page=pageId;
+    }
+    open(g,{module:g,id:"",en:"",ar:"",fr:"",ru:"",fields:JSON.stringify(fields,null,2),asset:"",status:g==="Inquiries"?"new":accountModule(g)?"published":"draft"},false,path);
   }
   function update(key,value){
     mark(true);warn("");edit(x=>({...x,[key]:value}));
@@ -302,7 +279,7 @@ export default function Studio() {
     wait(true);warn("");
     try {
       if(action==="delete"){
-        await api.remove(row);open(section,null,true);notify("deleted");
+        await api.remove(row);open(pageScope!==null?"Pages":section,null,true,pageScope);notify("deleted");
       }else if(action==="unpublish"){
         const saved=await api.transition(row,"unpublish");edit(saved);mark(false);notify("unpublished");
       }else{
@@ -317,16 +294,26 @@ export default function Studio() {
     finally{wait(false);}
   }
 
-  function navItem(g,nested=false){
-    const kids=!nested&&clusters[g]?.filter(k=>allowed.includes(k));
-    const active=kids?.length?kids.includes(section):section===g;
-    return <div key={g} className={nested?"child":""}>
-      <button data-section={g} className={active?"active":""} aria-current={section===g?"page":undefined}
-        aria-expanded={kids?.length?expanded===g:undefined} onClick={()=>kids?.length?expand(expanded===g?"":g):open(g)}>
-        <Icon name={g}/>{t(g)}{kids?.length>0&&<ChevronDown className="caret" size={15}/>}
-        {g==="Inquiries"&&overview.counts.Inquiries>0&&<b>{num(overview.counts.Inquiries)}</b>}
+  function navItem(item){
+    const isPage=Object.hasOwn(item,"path");
+    const active=isPage?pageScope===item.path:pageScope===null&&section===item.module;
+    return <button key={isPage?"page:"+item.path:item.module} type="button"
+      data-section={isPage?undefined:item.module} data-page={isPage?item.path||"home":undefined}
+      className={active?"active":""} aria-current={active?"page":undefined}
+      onClick={()=>isPage?openPage(item.path):open(item.module)}>
+      <Icon name={item.icon}/><span>{t(item.label)}</span>
+      {item.module==="Inquiries"&&overview.counts.Inquiries>0&&<b>{num(overview.counts.Inquiries)}</b>}
+    </button>;
+  }
+  function navGroup(group){
+    if(group.items.length===1)return <div key={group.id}>{navItem(group.items[0])}</div>;
+    const active=groupFor(section,pageScope)===group.id;
+    return <div key={group.id} className="nav-group">
+      <button type="button" className={"nav-heading "+(active?"nav-selected":"")}
+        aria-expanded={expanded===group.id} onClick={()=>expand(expanded===group.id?"":group.id)}>
+        <Icon name={group.icon}/><span>{t(group.label)}</span><ChevronDown className="caret" size={15}/>
       </button>
-      {kids?.length>0&&expanded===g&&<div className="sub">{kids.map(k=>navItem(k,true))}</div>}
+      {expanded===group.id&&<div className="sub">{group.items.map(navItem)}</div>}
     </div>;
   }
   const langState={lang,setLang:language,t,num};
@@ -342,12 +329,12 @@ export default function Studio() {
       <aside ref={side}>
         <div className="mast"><Brand/><button className="icon mobile" aria-label={t("close")} onClick={()=>toggle(false)}><X/></button></div>
         <nav aria-label={t("menu")}>
-          {navItem("Overview")}
-          {has("catalog.restricted")&&navItem("RestrictedCatalog")}
-          {navigation.map(([heading,items])=><div key={heading}>
-            {items.some(k=>allowed.includes(k))&&<h3>{t(heading)}</h3>}
-            {items.filter(k=>allowed.includes(k)&&!subitems.includes(k)).map(k=>navItem(k))}
-          </div>)}
+          {navItem({module:"Overview",label:"Overview",icon:"Overview"})}
+          {navGroups.some(g=>["home","about","products","manufacturing","news","morePages"].includes(g.id))&&<h3>{t("pageDirectory")}</h3>}
+          {navGroups.filter(g=>["home","about","products","manufacturing","news","morePages"].includes(g.id)).map(navGroup)}
+          {(navGroups.some(g=>!["home","about","products","manufacturing","news","morePages"].includes(g.id))||has("catalog.restricted"))&&<h3>{t("system")}</h3>}
+          {navGroups.filter(g=>!["home","about","products","manufacturing","news","morePages"].includes(g.id)).map(navGroup)}
+          {has("catalog.restricted")&&navItem({module:"RestrictedCatalog",label:"RestrictedCatalog",icon:"RestrictedCatalog"})}
         </nav>
         <div className="account">
           <div className="avatar">{(session.email||"M")[0].toUpperCase()}</div>
@@ -361,23 +348,23 @@ export default function Studio() {
           <button className="mobileMark" onClick={()=>open("Overview")} aria-label={t("Overview")}><img alt="" src="/media/mivan-crest.webp"/></button>
           <button className="searchbox" aria-label={t("quick")} onClick={()=>{find("");show("search");}}><Search/><span>{t("quick")}</span><kbd dir="ltr">Ctrl K</kbd></button>
           <div className="tools">
-            <a className="website" target="_blank" rel="noreferrer" aria-label={t("site")} href={row&&!operational?"/"+contentLang+"/":lang==="ar"?"/ar/":"/en/"}><ExternalLink/><span>{t("site")}</span></a>
+            <a className="website" target="_blank" rel="noreferrer" aria-label={t("site")} href={pageHref(contentLang,pageScope!==null?pageScope:section==="CatalogProducts"?"products":section==="Articles"?"news":"")}><ExternalLink/><span>{t("site")}</span></a>
             <Switch/><button aria-label={t("secureSignIn")} className="icon help" onClick={()=>show("info")}><Info/></button>
           </div>
         </header>
         <main>
           <div className="pageTitle">
             <div>
-              {row&&<button className="link" onClick={()=>open(section)}><Back/>{t(section)}</button>}
-              <h1>{row?t(row.id?(editable?"edit":"view"):"new")+" · "+t(section):t(home?"dashboard":section)}</h1>
+              {row&&<button className="link" onClick={()=>pageScope!==null?openPage(pageScope):open(section)}><Back/>{t(pageScope!==null?sitePage(pageScope)?.[1]||"Pages":section)}</button>}
+              <h1>{row?t(row.id?(editable?"edit":"view"):"new")+" · "+t(section):t(home?"dashboard":scoped?sitePage(pageScope)?.[1]||"Pages":section)}</h1>
             </div>
-            {!row&&(home?anyCreate:canCreate(section))&&<button className="primary create" onClick={()=>home?show("add"):create(section)}>
+            {!row&&!scoped&&(home?anyCreate:canCreate(section))&&<button className="primary create" onClick={()=>home?show("add"):create(section)}>
               <Plus/>{t(home?"create":section==="Products"?"addProduct":"new")}
             </button>}
           </div>
           {!row&&error&&<p role="alert" className="api-error" dir="auto">{error}</p>}
           {loading&&!row&&<p role="status" className="loading-note">{t("loading")}</p>}
-          {restricted ? <RestrictedCatalog lang={lang} permissions={session.permissions}/> : home ? <Overview {...overview} {...{allowed,open,choose,write:canWrite("Products")}}/> : row ? (
+          {restricted ? <RestrictedCatalog lang={lang} permissions={session.permissions}/> : home ? <Overview {...overview} {...{allowed,open,openPage,choose,canWrite,navGroups}}/> : scoped ? <PageWorkspace path={pageScope} records={scopedRecords} loading={loading} loadError={error} {...{allowed,choose,canWrite,canCreate,create,open,contentLang}}/> : row ? (
             <form onSubmit={event=>{event.preventDefault();commit("save");}}>
               <fieldset disabled={busy} className="editor">
                 <div>
@@ -493,9 +480,10 @@ export default function Studio() {
           </div>:<>
             <input autoFocus type="search" placeholder={t("search")} maxLength={200} value={query} onChange={event=>find(event.target.value)}/>
             <div className="results">
+              {allowed.includes("Pages")&&navGroups.flatMap(g=>g.items).filter(i=>Object.hasOwn(i,"path")&&normalize(t(i.label)+" "+i.path).includes(normalize(query))).map(i=><button key={"page:"+i.path} onClick={()=>openPage(i.path)}><Icon name={i.icon}/>{t(i.label)}</button>)}
               {allowed.filter(g=>normalize(g+" "+t(g)).includes(normalize(query))).map(g=><button key={g} onClick={()=>open(g)}><Icon name={g}/>{t(g)}</button>)}
               {quickRows.map(x=><button key={x.id} onClick={()=>choose(x)}><Icon name={x.module}/><span dir="auto">{x[field].slice(0,60)}</span><small>{t(x.module)}</small></button>)}
-              {query&&!quickRows.length&&!allowed.some(g=>normalize(g+" "+t(g)).includes(normalize(query)))&&<p>{t("empty")}</p>}
+              {query&&!quickRows.length&&!allowed.some(g=>normalize(g+" "+t(g)).includes(normalize(query)))&&!navGroups.flatMap(g=>g.items).some(i=>Object.hasOwn(i,"path")&&normalize(t(i.label)+" "+i.path).includes(normalize(query)))&&<p>{t("empty")}</p>}
             </div>
           </>}
       </Modal>}
