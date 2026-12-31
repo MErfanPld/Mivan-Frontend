@@ -16,7 +16,7 @@ export const templates = {
   Catalogs: { language:"en", products:[], approved:false, pdf:"" },
   Inquiries: { name:"", email:"", topic:"contact", message:"", language:"en", notes:"", assignee:null },
   Media: {},
-  Users: { email:"", roles:[], active:true },
+  Users: { email:"", roles:[], active:true, password:"" },
   Roles: { name:"", permissions:[] },
   SEO: { path:"", description:translated(), title:translated(), indexable:false },
   Products: { slug:"", group:"", n:translated(), sub:translated(), pack:translated(), desc:translated(), color:"#ffffff" },

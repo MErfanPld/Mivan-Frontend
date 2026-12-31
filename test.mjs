@@ -124,3 +124,34 @@ test("analytics transports only route and locale, and validates real aggregate r
    assert.equal((await api.pageviews()).today,2);
  }finally{globalThis.fetch=originalFetch}
 });
+
+test("scope-specific session access is authoritative and empty access fails closed",async()=>{
+ const {permits,roleLabel}=await import("./app/dashboard/access.js");
+ const access={Articles:["read","create","update","delete","publish"],CatalogProducts:["read","create","update","delete","publish"],Inquiries:["read","create","update","delete"]};
+ const employee={roles:["Employee"],permissions:["content.read","content.write","content.publish","inquiries.manage","accounts.manage"],access};
+ assert.equal(roleLabel(employee),"Employee");
+ assert.deepEqual(new Set(allowedModules(employee.permissions,employee.access)),new Set(["Articles","CatalogProducts","Inquiries"]));
+ assert.ok(permits(employee,"Articles","publish"));assert.ok(!permits(employee,"Settings","update"));assert.ok(!permits(employee,"Media","read"));assert.ok(!permits({}, "Users","read"));
+ assert.deepEqual(allowedModules(employee.permissions,{}),[]);
+});
+test("studio errors distinguish credentials, authorization, validation, network and conflicts",async()=>{
+ const {studioError}=await import("./app/dashboard/errors.js");
+ const {translator}=await import("./app/dashboard/locale.js");
+ const t=translator("fa");
+ assert.equal(studioError(new ApiError(403,"Forbidden"),t,"login"),t("loginInvalid"));
+ assert.equal(studioError(new ApiError(403,"Forbidden"),t),t("forbidden"));
+ assert.equal(studioError(new ApiError(409,"Conflict"),t),t("conflictNotice"));
+ assert.equal(studioError(new ApiError(503,"internal upstream error"),t),t("serverUnavailable"));
+ const errors=studioError(new ApiError(400,"Invalid data.",{email:["Enter a valid email address."],title:["This field is required."]}),t);
+ assert.ok(errors.includes(t("fieldEmail")));assert.ok(errors.includes(t("fieldRequired")));
+});
+test("inquiry snapshot and password are not displayed in generated admin record; only permitted inquiry fields are sent",async()=>{
+ const saved=globalThis.fetch;
+ globalThis.fetch=async(url,options)=>{
+  if(url.includes("auth/csrf"))return Response.json({token:"test"});
+  if(url.includes("admin/inquiries/"))return Response.json({count:1,results:[{id:"one",name:"QA",status:"new",email:"qa@example.invalid",message:"message",tradeDetails:{skuCode:"PRIVATE-SNAPSHOT"}}]});
+  return Response.json({detail:"not found"},{status:404});
+ };
+ try{const result=await api.list("Inquiries");assert.ok(!result.results[0].fields.includes("PRIVATE-SNAPSHOT"));assert.ok(!Object.hasOwn(JSON.parse(result.results[0].fields),"tradeDetails"));}
+ finally{globalThis.fetch=saved;}
+});

@@ -24,15 +24,12 @@ function Fields({value,set,path=[],options,labelOverride}){
       </label>)}
     </fieldset>;
   }
-  if(module==="Users"&&key==="roles"&&path.length===1&&Array.isArray(value)&&roles.length){
-    return <fieldset><legend>{t("Roles")}</legend>
-      {roles.map(role=><label className="grant-option" key={role.id}>
-        <input type="checkbox" checked={value.includes(role.id)}
-          onChange={event=>set(event.target.checked?[...value,role.id]:value.filter(x=>x!==role.id))}/>
-        <span>{role[lang==="ar"?"ar":"en"]}</span>
-      </label>)}
-      {value.filter(id=>!roles.some(role=>role.id===id)).map(id=><label key={id}><span dir="ltr">{id}</span></label>)}
-    </fieldset>;
+  if(module==="Users"&&key==="roles"&&path.length===1&&Array.isArray(value)){
+    const fixed=roles.filter(role=>["Super Admin","Site Manager","Employee"].includes(role.en)||["Super Admin","Site Manager","Employee"].includes(safeJson(role.fields).name));
+    const selected=value.find(id=>fixed.some(r=>r.id===id))||"";
+    return <label>{t("role")}<select value={selected} required onChange={event=>set(event.target.value?[event.target.value]:[])}>
+      <option value="">{t("chooseRole")}</option>{fixed.map(role=><option value={role.id} key={role.id}>{t(safeJson(role.fields).name||role.en)}</option>)}
+    </select></label>;
   }
   if(module==="Inquiries"&&key==="assignee"&&accounts.length){
     const managers=accounts.filter(account=>{
@@ -78,7 +75,8 @@ function Fields({value,set,path=[],options,labelOverride}){
       {!fixed&&<button type="button" onClick={()=>set([...value,arrayItem(module,path)])}>{t("add")}</button>}
     </fieldset>;
   }
-  if(module==="Inquiries"&&key==="tradeDetails")return <fieldset disabled><legend>{t("tradeDetails")}</legend><pre className="json" dir="auto">{JSON.stringify(value,null,2)}</pre></fieldset>;
+  if(module==="Inquiries"&&key==="tradeDetails")return null;
+  if(module==="Users"&&key==="password"&&path.length===1)return <label>{t("password")}<input name="account-password" type="password" autoComplete="new-password" minLength={8} maxLength={1024} value={value||""} onChange={e=>set(e.target.value)}/><small>{t("passwordHint")}</small></label>;
   if(value&&typeof value==="object")return <fieldset className={path.length?"field-object":"field-root"}><legend>{title}</legend>
     {module==="Settings"&&key==="labels"&&<label>{t("addLabel")}<select value="" onChange={event=>{
       const name=event.target.value;if(name)set(Object.fromEntries(CONTENT_LANGUAGES.map(l=>[l,{...(value[l]||{}),[name]:""}])));
@@ -116,7 +114,7 @@ function Fields({value,set,path=[],options,labelOverride}){
 export default function Properties({text,onChange,module,roles=[],accounts=[],grants=[],references={},contentLang}){
   const {t}=useContext(Locale);
   let object;
-  try{object=JSON.parse(text); if(contentLang)object=expandLocalizedFields(object,module);}catch{}
+  try{object=JSON.parse(text); if(module==="Users"&&object&&typeof object==="object"&&!Object.hasOwn(object,"password"))object={...object,password:""}; if(contentLang)object=expandLocalizedFields(object,module);}catch{}
   return <div className="properties">
     {object&&typeof object==="object"&&!Array.isArray(object)&&Object.keys(object).length>0&&
       <Fields value={object} set={next=>onChange(JSON.stringify(next,null,2))} options={{module,roles,accounts,grants,references,contentLang}}/>}
@@ -124,7 +122,7 @@ export default function Properties({text,onChange,module,roles=[],accounts=[],gr
       <label>{t("addProperty")}<select value="" onChange={event=>{
         const key=event.target.value;if(key)onChange(JSON.stringify({...object,[key]:optionalFields[module][key]()},null,2));
       }}><option value="">—</option>{Object.keys(optionalFields[module]||{}).filter(k=>!Object.hasOwn(object,k)).map(k=><option key={k} value={k}>{t(k)}</option>)}</select></label>}
-    <details><summary>{t("json")}</summary><textarea aria-label="JSON" dir="ltr" className="json" required
-      value={text} readOnly={module==="Media"} onChange={e=>onChange(e.target.value)}/></details>
+    {!["Users","Inquiries","Roles"].includes(module)&&<details><summary>{t("json")}</summary><textarea aria-label="JSON" dir="ltr" className="json" required
+      value={text} readOnly={module==="Media"} onChange={e=>onChange(e.target.value)}/></details>}
   </div>;
 }

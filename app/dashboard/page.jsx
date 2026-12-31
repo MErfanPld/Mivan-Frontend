@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef } from "react";
 import {
   Menu, Search, Plus, ChevronDown, ChevronLeft, ChevronRight, LogOut,
-  ExternalLink, ArrowRight, ArrowLeft, Check, Trash2, UploadCloud, X, Info, Settings,
+  ExternalLink, ArrowRight, ArrowLeft, Check, Trash2, UploadCloud, X, Info, Bell, RefreshCw,
 } from "lucide-react";
 import { api, ApiError, allowedModules, accountModule, editorialModule } from "../api";
 import { Locale, Login, Brand, Switch, ThemeControl, Icon, Overview, Table, Modal, Preview } from "./ui";
@@ -10,7 +10,9 @@ import { translator } from "./locale";
 import { templates } from "./templates";
 import Properties from "./Properties";
 import EditorialControls from "./EditorialControls";
-import RestrictedCatalog from "./RestrictedCatalog";
+import Guide from "./Guide";
+import {permits,roleLabel} from "./access";
+import {studioError} from "./errors";
 import {catalogModules} from "../catalog-content.js";
 import { CONTENT_LANGUAGES, translationCoverage, fieldsForLanguage } from "./translations";
 import {visibleGroups,groupFor,sitePage,pageModules,scopeRows,listAllRecords,pageHref,systemPaths,catalogTools,siteTools} from "./navigation.js";
@@ -57,30 +59,28 @@ export default function Studio() {
     [query,find] = useState(""),
     [quickRows,setQuickRows] = useState([]),
     [notice,notify] = useState(""),
+    [notifications,setNotifications] = useState({count:0,results:[],state:"loading"}),
+    [notificationRefresh,refreshNotifications] = useState(0),
     [dirty,mark] = useState(false),
     [busy,wait] = useState(false);
   const t=translator(lang), num=n=>new Intl.NumberFormat(lang).format(n);
   const Back=lang==="en"?ArrowLeft:ArrowRight, Prev=lang==="en"?ChevronLeft:ChevronRight, Next=lang==="en"?ChevronRight:ChevronLeft;
   const grants = session?.permissions || [];
   const has = (grant) => grants.includes(grant);
-  const allowed = allowedModules(grants);
-  const home=section==="Overview", side=useRef(null);
+  const allowed=allowedModules(grants,session?.access||{});
+  const may=(module,action)=>permits(session,module,action);
+  const home=section==="Overview", side=useRef(null), formRef=useRef(null), latestNotification=useRef(null);
   const scoped=pageScope!==null&&!row;
   const navGroups=visibleGroups(allowed);
   const catalogScreen=catalogTools.includes(section)&&!row;
-  const availableSiteTools=siteTools.filter(g=>allowed.includes(g));
-  const visibleSearchModules=[...new Set([...catalogTools,...siteTools,"Articles"])].filter(g=>allowed.includes(g));
-  const restricted=section==="RestrictedCatalog";
-  const canWrite = (g) => allowed.includes(g) && (
-    g==="Inquiries" ? has("inquiries.manage") :
-    accountModule(g) ? has("accounts.manage") :
-    g==="Settings" ? has("content.write") && has("accounts.manage") :
-    has("content.write"));
-  const canCreate = (g) => g==="Media" ? allowed.includes(g) && has("media.upload") : canWrite(g);
-  const canPublish = (g) => editorialModule(g) && allowed.includes(g) && has("content.publish") &&
-    (g !== "Settings" || has("accounts.manage"));
-  const write = row?.module==="Media" && !row.id ? canCreate("Media") : canWrite(section);
-  
+  const availableSiteTools=siteTools.filter(g=>allowed.includes(g)&&(g!=="Roles"||roleLabel(session)==="Super Admin"));
+  const visibleSearchModules=[...new Set([...catalogTools,...siteTools,"Articles"])].filter(g=>allowed.includes(g)&&(g!=="Roles"||roleLabel(session)==="Super Admin"));
+    const canWrite=g=>may(g,"update");
+  const canCreate=g=>may(g,"create");
+  const canDelete=g=>may(g,"delete");
+  const canPublish=g=>editorialModule(g)&&may(g,"publish");
+  const write = row?.id?canWrite(section):canCreate(section);
+  const canNotify=may("Inquiries","read");
   const pages = Math.max(1,Math.ceil(list.count/8));
   const operational = accountModule(section) || section==="Inquiries";
   const isMedia = section==="Media";
@@ -88,9 +88,9 @@ export default function Studio() {
   const data = row ? parsed(row.fields) : {};
   const coverage = row&&!operational ? translationCoverage(row) : null;
   const incomplete=coverage?CONTENT_LANGUAGES.filter(l=>coverage[l].filled<coverage[l].total):[];
-  const builtInRole = section==="Roles" && row?.id && ["Admin","Editor","Viewer"].includes(data.name);
+  const builtInRole=section==="Roles";
   const editable = write && !builtInRole;
-  const mayUpload = has("media.upload") && !operational && (!isMedia || !row?.id);
+  const mayUpload = may("Media","create") && !operational && (!isMedia || !row?.id);
   const effectiveWrite = editable || (!row?.id && isMedia && canCreate("Media"));
 
   useEffect(()=>{
@@ -136,6 +136,30 @@ export default function Studio() {
     window.addEventListener("keydown",keys);window.addEventListener("beforeunload",leaving);
     return()=>{window.removeEventListener("keydown",keys);window.removeEventListener("beforeunload",leaving);};
   },[session,dirty]);
+  useEffect(()=>{
+    latestNotification.current=null;
+    setNotifications({count:0,results:[],state:"loading"});
+  },[session?.id,canNotify]);
+  useEffect(()=>{
+    if(!session||!canNotify)return;
+    const controller=new AbortController();let fetching=false;
+    const load=async()=>{
+      if(fetching||controller.signal.aborted||document.visibilityState!=="visible")return;
+      fetching=true;
+      try{
+        const data=await api.list("Inquiries",{status:"new",pageSize:6,ordering:"-createdAt",signal:controller.signal});
+        if(controller.signal.aborted)return;
+        const first=data.results[0]?.id||null,prior=latestNotification.current;
+        if(prior&&first&&first!==prior.id&&data.results.some(x=>!prior.ids.has(x.id))&&data.count>=prior.count)notify("newInquiryNotice");
+        latestNotification.current={id:first,ids:new Set(data.results.map(x=>x.id)),count:data.count};
+        setNotifications({...data,state:"ready"});
+      }catch(e){if(!controller.signal.aborted)setNotifications({count:0,results:[],state:"error"});}
+      finally{fetching=false;}
+    };
+    load();const timer=setInterval(load,25000);
+    window.addEventListener("focus",load);document.addEventListener("visibilitychange",load);
+    return()=>{clearInterval(timer);window.removeEventListener("focus",load);document.removeEventListener("visibilitychange",load);controller.abort();};
+  },[session?.id,canNotify,notificationRefresh,revision]);
   useEffect(()=>{if(drawer)side.current?.querySelector("button")?.focus();},[drawer]);
   useEffect(()=>{
     if(!file){setPreviewUrl("");return;}
@@ -143,14 +167,14 @@ export default function Studio() {
     return()=>URL.revokeObjectURL(url);
   },[file]);
 
-  function failed(error) {
+  function failed(error,context="") {
     if(error?.name==="AbortError")return;
     if(error?.status===401){
       setPageScope(null);setScopedRecords([]);setSession(null);edit(null);setFile(null);setList({count:0,results:[]});setOverview(emptyOverview);mark(false);show("");
       warn(t("sessionExpired"));return;
     }
-    const fields = error?.fields && Object.entries(error.fields).map(([field,messages]) => field+": "+(Array.isArray(messages)?messages.join("; "):String(messages))).join("\n");
-    warn((error?.message || t("storage")) + (fields?"\n"+fields:""));
+    warn(studioError(error,t,context));
+    if(row)requestAnimationFrame(()=>document.querySelector(".editor-error")?.scrollIntoView({block:"nearest",behavior:"smooth"}));
   }
   useEffect(()=>{
     if(!session || row || scoped || home || !allowed.includes(section)) return;
@@ -184,12 +208,12 @@ export default function Studio() {
     if(!session||!row)return;
     const controller=new AbortController();
     const tasks=[];
-    if(has("accounts.manage")&&["Users","Roles","Inquiries"].includes(section)){
+    if(allowed.includes("Roles")&&["Users","Roles","Inquiries"].includes(section)){
       tasks.push(api.list("Roles",{pageSize:100,signal:controller.signal}).then(result=>setRoles(result.results)));
-      if(isInquiry)tasks.push(api.list("Users",{pageSize:100,signal:controller.signal}).then(result=>setAccounts(result.results)));
+      if(isInquiry&&allowed.includes("Users"))tasks.push(api.list("Users",{pageSize:100,signal:controller.signal}).then(result=>setAccounts(result.results)));
     }
-    if(has("content.read")&&!operational&&!isMedia){
-      tasks.push(api.list("Media",{pageSize:100,signal:controller.signal}).then(result=>{setMedia(result.results);setReferences(existing=>({...existing,Media:result.results}));}));
+    if(!operational&&!isMedia){
+      if(allowed.includes("Media"))tasks.push(api.list("Media",{pageSize:100,signal:controller.signal}).then(result=>{setMedia(result.results);setReferences(existing=>({...existing,Media:result.results}));}));
       const needed = section.startsWith("Catalog") ? catalogModules : section==="Articles" ? ["Pages","Articles","Products","CatalogProducts"] : section==="Products" ? ["Categories","Packaging"] :
         ["Flavors","Packaging"].includes(section) ? ["Products"] :
         section==="Specifications" ? ["Products","Packaging"] :
@@ -198,7 +222,7 @@ export default function Studio() {
         ["Sections","Videos","Banners","Sliders","Factory","Production","SEO"].includes(section) ? ["Pages"] :
         ["Certificates","Catalogs"].includes(section) ? ["Products","Factory"] : [];
 
-      for(const module of needed) tasks.push(api.list(module,{pageSize:100,signal:controller.signal}).then(result=>setReferences(existing=>({...existing,[module]:result.results}))));
+      for(const module of needed.filter(m=>allowed.includes(m))) tasks.push(api.list(module,{pageSize:100,signal:controller.signal}).then(result=>setReferences(existing=>({...existing,[module]:result.results}))));
     }
     Promise.all(tasks).catch(error=>{if(!controller.signal.aborted)failed(error);});
     return()=>controller.abort();
@@ -216,7 +240,7 @@ export default function Studio() {
     try {
       const value=await api.login(email,password);
       setSession(value);select("Overview");setPageScope(null);setRevision(x=>x+1);warn("");
-    } catch(error){failed(error);}
+    } catch(error){failed(error,"login");}
     finally{wait(false);}
   }
   async function signout(){
@@ -228,21 +252,21 @@ export default function Studio() {
       setOverview(emptyOverview);setList({count:0,results:[]});setRoles([]);setAccounts([]);setMedia([]);
     }catch(error){failed(error);}finally{wait(false);}
   }
-  function open(g,item=null,force=false,scope=null){
-    if(g!=="Overview"&&!allowed.includes(g)&&!(g==="RestrictedCatalog"&&has("catalog.restricted")))return false;
+  function open(g,item=null,force=false,scope=null,initialStatus=""){
+    if(g!=="Overview"&&!allowed.includes(g))return false;
     if(!force&&dirty&&!confirm(t("discard")))return false;
-    select(g);setPageScope(scope);if(scope!==pageScope)setScopedRecords([]);setLoading(scope!==null&&!item);search("");filter("");go(0);order("recent");edit(item);setFile(null);setContentLang(lang==="ar"?"ar":"en");mark(false);warn("");show("");toggle(false);
+    select(g);setPageScope(scope);if(scope!==pageScope)setScopedRecords([]);setLoading(scope!==null&&!item);search("");filter(initialStatus);go(0);order("recent");edit(item);setFile(null);setContentLang(lang==="ar"?"ar":"en");mark(false);warn("");show("");toggle(false);
     setList({count:0,results:[]});
     expand(groupFor(g,scope));
     window.scrollTo(0,0);
     return true;
   }
   function openPage(path){return open("Pages",null,false,path);}
-  async function choose(item){
+  async function choose(item,scope=pageScope){
     if(!allowed.includes(item.module))return;
     if(dirty&&!confirm(t("discard")))return;
     wait(true);warn("");
-    try { const fresh=await api.get(item.id,item.module);open(item.module,fresh,true,pageScope); }
+    try { const fresh=await api.get(item.id,item.module);open(item.module,fresh,true,scope); }
     catch(error){failed(error);}finally{wait(false);}
   }
   function create(g,path=null,pageId=null){
@@ -261,13 +285,14 @@ export default function Studio() {
 
   async function saveCurrent(){
     let current={...row};
-    if(current.module!=="Inquiries"&&(!current.en.trim()||!current.ar.trim()))throw new ApiError(400,t("invalid"));
+    if(current.module==="Users"&&!current.id&&!parsed(current.fields).password?.trim())throw new ApiError(400,t("newAccountPassword"));
+    if(current.module!=="Inquiries"&&(!current.en.trim()||!current.ar.trim())){if(!operational)setContentLang(!current.en.trim()?"en":"ar");throw new ApiError(400,t("invalid"));}
     try {
       const f=JSON.parse(current.fields);
       if(!f||Array.isArray(f)||typeof f!=="object")throw new Error();
     }catch{throw new ApiError(400,t("invalid"));}
     if(file){
-      if(!has("media.upload"))throw new ApiError(403,t("forbidden"));
+      if(!may("Media","create"))throw new ApiError(403,t("forbidden"));
       if(!current.en.trim()||!current.ar.trim())throw new ApiError(400,t("invalid"));
       const uploaded=await api.upload(file,current.en,current.ar,current.fr,current.ru);
       setFile(null);
@@ -288,10 +313,12 @@ export default function Studio() {
   }
   async function commit(action="save"){
     if(!row||busy)return;
-    if(action==="delete"&&!canWrite(section))return;
+    if(action==="delete"&&!canDelete(section))return;
     if(action==="save"&&!effectiveWrite)return;
+    if(["save","publish"].includes(action)&&formRef.current&&!formRef.current.reportValidity()){warn(t("validationNotice"));return;}
     if(["publish","unpublish"].includes(action)&&(!canPublish(section)||row.status==="archived"))return;
     if(action==="unpublish"&&dirty){warn(t("saveFirst"));return;}
+    const wasNew=!row.id;
     wait(true);warn("");
     try {
       if(action==="delete"){
@@ -303,7 +330,7 @@ export default function Studio() {
         if(action==="publish"){
           // Save any edited draft first; publication uses the returned version.
           const published=await api.transition(saved,"publish");edit(published);mark(false);notify("publishedNotice");
-        }else {edit(saved);notify("saved");}
+        }else {edit(saved);notify(wasNew?"createdNotice":"saved");}
       }
       setRevision(x=>x+1);show("");
     }catch(error){show("");failed(error);}
@@ -318,7 +345,7 @@ export default function Studio() {
       className={active?"active":""} aria-current={active?"page":undefined}
       onClick={()=>isPage?openPage(item.path):open(item.module)}>
       <Icon name={item.icon}/><span>{t(item.label)}</span>
-      {item.module==="Inquiries"&&overview.counts.Inquiries>0&&<b>{num(overview.counts.Inquiries)}</b>}
+      {item.module==="Inquiries"&&notifications.count>0&&<b>{num(notifications.count)}</b>}
     </button>;
   }
   function navGroup(group){
@@ -348,9 +375,8 @@ export default function Studio() {
           {navItem({module:"Overview",label:"Overview",icon:"Overview"})}
           {navGroups.length>0&&<h3>{t("pageDirectory")}</h3>}
           {navGroups.map(navGroup)}
-          {(availableSiteTools.length>0||has("catalog.restricted"))&&<h3>{t("navWebsiteTools")}</h3>}
+          {availableSiteTools.length>0&&<h3>{t("navWebsiteTools")}</h3>}
           {availableSiteTools.map(module=>navItem({module,label:module,icon:module}))}
-          {has("catalog.restricted")&&navItem({module:"RestrictedCatalog",label:"RestrictedCatalog",icon:"RestrictedCatalog"})}
         </nav>
         <div className="appearance-area"><ThemeControl/></div>
         <div className="account">
@@ -366,7 +392,8 @@ export default function Studio() {
           <button className="searchbox" aria-label={t("quick")} onClick={()=>{find("");show("search");}}><Search/><span>{t("quick")}</span><kbd dir="ltr">Ctrl K</kbd></button>
           <div className="tools">
             <a className="website" target="_blank" rel="noreferrer" aria-label={t("site")} href={pageHref(contentLang,pageScope!==null?pageScope:catalogTools.includes(section)?"products":"")}><ExternalLink/><span>{t("site")}</span></a>
-            <Switch/><button aria-label={t("secureSignIn")} className="icon help" onClick={()=>show("info")}><Info/></button>
+            <Switch/>{canNotify&&<button type="button" className="icon notification-bell" aria-label={t("notifications")+(notifications.count?" ("+num(notifications.count)+")":"")} title={t("notifications")} onClick={()=>{refreshNotifications(x=>x+1);show("notifications")}}><Bell/>{notifications.count>0&&<span className="notification-count">{notifications.count>99?"99+":num(notifications.count)}</span>}</button>}
+            <button aria-label={t("guide")} title={t("guide")} className="icon help" onClick={()=>show("info")}><Info/></button>
           </div>
         </header>
         <main>
@@ -379,10 +406,10 @@ export default function Studio() {
               <Plus/>{t(section==="CatalogProducts"?"addProduct":"new")}
             </button>}
           </div>
-          {!row&&error&&<p role="alert" className="api-error" dir="auto">{error}</p>}
+          {error&&<p role="alert" className={"api-error"+(row?" editor-error":"")} dir="auto">{error}</p>}
           {loading&&!row&&<p role="status" className="loading-note">{t("loading")}</p>}
-          {restricted ? <RestrictedCatalog lang={lang} permissions={session.permissions}/> : home ? <Overview {...{allowed,open,openPage,navGroups,session}}/> : scoped ? <PageWorkspace path={pageScope} records={scopedRecords} loading={loading} loadError={error} {...{allowed,choose,canWrite,canCreate,create,open,contentLang}}/> : row ? (
-            <form onSubmit={event=>{event.preventDefault();commit("save");}}>
+          {home ? <Overview {...{allowed,open,openPage,navGroups,session}}/> : scoped ? <PageWorkspace path={pageScope} records={scopedRecords} loading={loading} loadError={error} {...{allowed,choose,canWrite,canCreate,create,open,contentLang}}/> : row ? (
+            <form ref={formRef} onInvalidCapture={()=>warn(t("validationNotice"))} onSubmit={event=>{event.preventDefault();commit("save");}}>
               <fieldset disabled={busy} className="editor">
                 <div>
                   {!isInquiry&&<section className="card block">
@@ -413,23 +440,23 @@ export default function Studio() {
                     </fieldset>
                   </section>}
                   {row?.id&&row.status!=="archived"&&section==="Articles"&&<EditorialControls {...{row,section,session,dirty,contentLang,references,media}} onRefresh={async()=>{const fresh=await api.get(row.id,row.module);edit(fresh);mark(false);setRevision(x=>x+1);}}/>}
-                  {section==="Users"&&!row.id&&<p className="note">{t("provisionPassword")}</p>}
+                  {section==="Users"&&!row.id&&<p className="note">{t("newAccountPassword")}</p>}
                   {isRoleLocked&&<p className="note">{t("builtinRole")}</p>}
                 </div>
                 <div>
                   <section className="card block">
                     <h2>{t("status")}</h2>
                     {isInquiry?<select aria-label={t("status")} value={row.status} disabled={!editable} onChange={event=>update("status",event.target.value)}>
-                      {["new","assigned","closed"].map(s=><option key={s} value={s}>{t(s)}</option>)}
+                      {["new","assigned","closed"].map(s=><option key={s} value={s}>{t(s==="new"?"newInquiryStatus":s)}</option>)}
                     </select>:!accountModule(section)&&<span className={"badge "+row.status}>{t(row.status)}</span>}
                     {accountModule(section)&&<p className="note">{t("operationalRecord")}</p>}
                     {effectiveWrite&&<button type="submit" className="primary save"><Check/>{t(row.status==="archived"?"restoreDraft":editorialModule(section)?"saveDraft":"save")}</button>}
                     {canPublish(section)&&row.status!=="archived"&&(row.id||effectiveWrite)&&<button type="button" className="primary publish-action" onClick={()=>show("publish")} disabled={busy}>{t("publish")}</button>}
                     {canPublish(section)&&row.id&&row.status!=="archived"&&<button type="button" className="secondary-action" onClick={()=>show("unpublish")} disabled={dirty}>{t("unpublish")}</button>}
-                    {canWrite(section)&&row.id&&!isRoleLocked&&<button type="button" className="danger" onClick={()=>show("delete")}><Trash2/>{t("remove")}</button>}
+                    {canDelete(section)&&row.id&&!isRoleLocked&&<button type="button" className="danger" onClick={()=>show("delete")}><Trash2/>{t("remove")}</button>}
                     {row.status==="archived"&&<p className="note">{t("archiveNote")}</p>}{editorialModule(section)&&<p className="note">{t("publicationNote")}</p>}
                     {editorialModule(section)&&incomplete.length>0&&<p className="translation-warning">{t("incompleteLocales")}: {incomplete.map(t).join(" · ")}</p>}
-                    {error&&<p role="alert" className="api-error" dir="auto">{error}</p>}
+
                   </section>
                   {!operational&&<section className="card block media">
                     <h2>{t("Media")}</h2>
@@ -461,7 +488,7 @@ export default function Studio() {
               <div className="filters">
                 <label><Search/><input type="search" aria-label={t("search")} placeholder={t("search")} value={q} maxLength={200} onChange={event=>{search(event.target.value);go(0);}}/></label>
                 {!accountModule(section)&&<select aria-label={t("status")} value={status} onChange={event=>{filter(event.target.value);go(0);}}>
-                  {statusOptions.map(s=><option key={s} value={s}>{t(s||(isInquiry?"all":"activeStatuses"))}</option>)}
+                  {statusOptions.map(s=><option key={s} value={s}>{t(s==="new"?"newInquiryStatus":s||(isInquiry?"all":"activeStatuses"))}</option>)}
                 </select>}
                 <select aria-label={t("sort")} value={sort} onChange={event=>{order(event.target.value);go(0);}}>
                   {sortOptions.map(s=><option key={s} value={s}>{t(s)}</option>)}
@@ -482,14 +509,18 @@ export default function Studio() {
         </main>
       </div>
       {notice&&<div className="toast" role="status"><Check/>{t(notice)}</div>}
-      {modal&&<Modal close={()=>show("")} title={t(({add:"create",search:"quick",delete:"confirm",info:"secureSignIn",publish:"publish",unpublish:"unpublish",preview:"previewDraft",tools:"navWebsiteTools",catalogTools:"catalogDetails"})[modal])}>
+      {modal&&<Modal close={()=>show("")} title={t(({add:"create",search:"quick",delete:"confirm",info:"guide",notifications:"notifications",publish:"publish",unpublish:"unpublish",preview:"previewDraft",tools:"navWebsiteTools",catalogTools:"catalogDetails"})[modal])}>
         {modal==="preview"?<div className="draft-preview" lang={contentLang} dir={contentLang==="ar"?"rtl":"ltr"}>
           <p className="note" dir="auto">{t("privatePreviewNote")}</p>
           <h3>{row?.[contentLang]||"—"}</h3>
           {incomplete.includes(contentLang)&&<p className="translation-warning">{t("missingTranslation")}</p>}
           <Preview src={previewUrl||row?.asset} mime={file?.type||data.mime||""} module={section}/>
           <DraftFields value={fieldsForLanguage(data,section,contentLang)} t={t}/>
-        </div>:modal==="info"?<p>{t("publicationNote")}</p>:["delete","publish","unpublish"].includes(modal)?
+        </div>:modal==="info"?<Guide session={session}/>:modal==="notifications"?<div className="notification-panel">
+          <div className="notification-head"><div><strong>{num(notifications.count)} · {t("newInquiryStatus")}</strong><p className="note">{t("notificationHint")}</p></div><button className="icon" type="button" title={t("refreshNotifications")} aria-label={t("refreshNotifications")} onClick={()=>refreshNotifications(x=>x+1)}><RefreshCw size={18}/></button></div>
+          {notifications.state==="loading"?<p role="status">{t("notificationLoading")}</p>:notifications.state==="error"?<p role="alert" className="api-error">{t("notificationError")}</p>:notifications.results.length===0?<p role="status" className="notification-empty">{t("notificationEmpty")}</p>:<div className="notification-list">{notifications.results.map(item=><button type="button" key={item.id} onClick={()=>choose(item,null)}><span className="recent-icon"><Icon name="Inquiries" size={18}/></span><span><strong dir="auto">{item.en}</strong><small>{item.createdAt?new Intl.DateTimeFormat(lang,{dateStyle:"medium",timeStyle:"short"}).format(new Date(item.createdAt)):""}</small></span><span className="badge new">{t("newInquiryStatus")}</span></button>)}</div>}
+          <button className="primary notification-all" type="button" onClick={()=>open("Inquiries",null,false,null,"new")}>{t("seeAll")} · {t("Inquiries")}</button>
+        </div>:["delete","publish","unpublish"].includes(modal)?
           <div><p>{t(({delete:"confirm",publish:"confirmPublish",unpublish:"confirmUnpublish"})[modal])}</p>
             {modal==="publish"&&incomplete.length>0&&<p className="translation-warning">{t("incompleteLocales")}: {incomplete.map(t).join(" · ")}. {t("publishMissingNote")}</p>}
             <div className="buttons"><button onClick={()=>show("")}>{t("cancel")}</button>
@@ -497,13 +528,12 @@ export default function Studio() {
             </div>
           </div>:modal==="tools"||modal==="catalogTools"?<div className="options">
             {(modal==="tools"?availableSiteTools:catalogTools.filter(g=>allowed.includes(g))).map(g=><button key={g} onClick={()=>open(g)}><Icon name={g}/>{t(g)}</button>)}
-            {modal==="tools"&&has("catalog.restricted")&&<button onClick={()=>open("RestrictedCatalog")}><Icon name="RestrictedCatalog"/>{t("RestrictedCatalog")}</button>}
           </div>:<>
             <input autoFocus type="search" placeholder={t("search")} maxLength={200} value={query} onChange={event=>find(event.target.value)}/>
             <div className="results">
               {allowed.includes("Pages")&&navGroups.flatMap(g=>g.items).filter(i=>Object.hasOwn(i,"path")&&normalize(t(i.label)+" "+i.path).includes(normalize(query))).map(i=><button key={"page:"+i.path} onClick={()=>openPage(i.path)}><Icon name={i.icon}/>{t(i.label)}</button>)}
               {visibleSearchModules.filter(g=>normalize(g+" "+t(g)).includes(normalize(query))).map(g=><button key={g} onClick={()=>open(g)}><Icon name={g}/>{t(g)}</button>)}
-              {quickRows.filter(x=>visibleSearchModules.includes(x.module)).map(x=><button key={x.id} onClick={()=>choose(x)}><Icon name={x.module}/><span dir="auto">{x[field].slice(0,60)}</span><small>{t(x.module)}</small></button>)}
+              {quickRows.filter(x=>visibleSearchModules.includes(x.module)).map(x=><button key={x.id} onClick={()=>choose(x,null)}><Icon name={x.module}/><span dir="auto">{x[field].slice(0,60)}</span><small>{t(x.module)}</small></button>)}
               {query&&!quickRows.length&&!visibleSearchModules.some(g=>normalize(g+" "+t(g)).includes(normalize(query)))&&!navGroups.flatMap(g=>g.items).some(i=>Object.hasOwn(i,"path")&&normalize(t(i.label)+" "+i.path).includes(normalize(query)))&&<p>{t("empty")}</p>}
             </div>
           </>}

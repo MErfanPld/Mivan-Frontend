@@ -15,10 +15,11 @@ export const GRANTS = [
 
 export const accountModule = (module) => ["Users", "Roles"].includes(module);
 export const editorialModule = (module) => !accountModule(module) && module !== "Inquiries";
-export function allowedModules(permissions = []) {
+export function allowedModules(permissions = [],access = null) {
   const has = (grant) => permissions.includes(grant);
   return groups.filter((module) => {
     if(isRetiredStudioModule(module))return false;
+    if(access!==null)return Array.isArray(access?.[module])&&access[module].includes("read");
     if (module === "Inquiries") return has("inquiries.manage");
     if (accountModule(module)) return has("accounts.manage");
     if (module === "Settings") return has("accounts.manage") && has("content.read");
@@ -39,8 +40,12 @@ async function decode(response) {
   if (response.status === 204) return null;
   const value = response.headers.get("content-type")?.includes("json")
     ? await response.json().catch(() => null) : null;
-  if (!response.ok)
-    throw new ApiError(response.status, value?.detail || "Request failed.", value?.fields || null);
+  if (!response.ok) {
+    const detail=typeof value?.detail==="string"?value.detail:"Request failed.";
+    const fields=value?.fields&&typeof value.fields==="object"?value.fields:
+      response.status===400&&value&&typeof value==="object"?Object.fromEntries(Object.entries(value).filter(([key])=>key!=="detail")):null;
+    throw new ApiError(response.status,detail,fields);
+  }
   if (!value) throw new ApiError(response.status || 502, "Unexpected API response.");
   return value;
 }
@@ -77,7 +82,7 @@ function query(path, params = {}) {
 const stringifyFields = (fields) => JSON.stringify(fields, null, 2);
 const mapEntry = (row) => ({ ...row, fr:row.fr || "", ru:row.ru || "", fields: stringifyFields(row.fields || {}) });
 function mapInquiry(row) {
-  const { id, status, createdAt, updatedAt, ...fields } = row;
+  const { id, status, createdAt, updatedAt, tradeDetails: _privateSnapshot, ...fields } = row;
   return { id, module:"Inquiries", en:row.name, ar:row.name, fr:"", ru:"", status,
     fields:stringifyFields(fields), asset:"", createdAt, updatedAt };
 }
@@ -158,6 +163,7 @@ export const api = {
   async save(row) {
     const path = entryPath(row);
     const data = editablePayload(row);
+    if(row.module==="Users"&&!data.fields.password)delete data.fields.password;
     if(isRetiredStudioRecord(data))throw new ApiError(400,"This page has been retired.");
     const result = await request(row.id ? path + row.id + "/" : path, { method:row.id ? "PATCH" : "POST", data });
     return row.module === "Inquiries" ? mapInquiry(result) : mapEntry(result);
@@ -205,9 +211,8 @@ export const api = {
     return {counts,rows,statusCounts};
   },
   async search(term, allowed, signal) {
-    const modules = ["Users","Roles","Inquiries"].filter(x=>allowed.includes(x));
+    const modules = ["Users","Inquiries","CatalogProducts","Articles","Media","SEO","Settings"].filter(x=>allowed.includes(x));
     const tasks = modules.map(module=>list(module,{search:term,pageSize:6,signal}));
-    if (allowed.includes("Pages")) tasks.unshift(list(undefined,{search:term,pageSize:12,signal}));
     return (await Promise.all(tasks)).flatMap(x=>x.results).slice(0,20);
   },
 };

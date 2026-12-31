@@ -20,7 +20,7 @@ export type Inquiry = {
   language: "en" | "ar" | "fr" | "ru";
   tradeDetails?: {companyName:string;position:string;countryMarket:string;businessType:string;phoneNumber:string;estimatedOrderQuantity:string;productId:string;skuId:string};
 };
-export type Session = { id:string; email:string; permissions:string[]; roles:string[] };
+export type Session = { id:string; email:string; permissions:string[]; roles:string[]; access:Record<string, string[]> };
 export type Listing = { count:number; results:Entry[] };
 export type ListOptions = { page?:number; pageSize?:number; search?:string; ordering?:string; status?:string; signal?:AbortSignal };
 export class ApiError extends Error { status:number; fields:Record<string,string[]> | null; constructor(status:number,detail:string,fields?:Record<string,string[]>|null); }
@@ -44,4 +44,4 @@ export const groups:string[];
 export const GRANTS:string[];
 export function accountModule(module:string):boolean;
 export function editorialModule(module:string):boolean;
-export function allowedModules(permissions:string[]):string[];
+export function allowedModules(permissions:string[],access?:Record<string,string[]>|null):string[];

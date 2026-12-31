@@ -1,6 +1,9 @@
 "use client";
 import {useContext,useEffect,useState} from "react";
 import {Locale} from "./ui";
+import {ApiError} from "../api";
+import {studioError} from "./errors";
+import {permits} from "./access";
 const LANGS=["en","ar","fr","ru"],PLATFORMS=["instagram","tiktok","snapchat","facebook","x"];
 const defaults=["category","dates","cover","summary","media","sources","relatedArticles","relatedProducts","share","tags"];
 const labels={
@@ -14,24 +17,24 @@ async function req(path,method="GET",data){
  const headers={Accept:"application/json"};
  if(method!=="GET"){
   const csrf=await fetch("/api/v1/auth/csrf/",{credentials:"same-origin",cache:"no-store"});
-  if(!csrf.ok)throw Error("Session or CSRF unavailable");
-  const token=(await csrf.json())?.token;if(!token)throw Error("CSRF unavailable");
+  if(!csrf.ok)throw new ApiError(csrf.status,"Session or CSRF unavailable");
+  const token=(await csrf.json())?.token;if(!token)throw new ApiError(502,"CSRF unavailable");
   headers["X-CSRFToken"]=token;headers["Content-Type"]="application/json";
  }
  const r=await fetch("/api/v1/admin/editorial/"+path,{method,headers,credentials:"same-origin",cache:"no-store",...(data===undefined?{}:{body:JSON.stringify(data)})});
- const body=await r.json().catch(()=>({}));if(!r.ok)throw Error(body.detail||JSON.stringify(body));return body;
+ const body=await r.json().catch(()=>({}));if(!r.ok)throw new ApiError(r.status,body.detail||"Request failed.",body.fields||null);return body;
 }
 const unique=(a)=>[...new Set(a)];
 function Arrays({values=[],set,rows,name,disabled,contentLang}){
  const L=useLabels();return <fieldset><legend>{L(name)}</legend>{values.map(id=><label key={id}><span dir="auto">{rows.find(r=>r.id===id)?.[contentLang]||id}</span><button type="button" disabled={disabled} onClick={()=>set(values.filter(x=>x!==id))}>{L("remove")}</button></label>)}<select value="" disabled={disabled} aria-label={L(name)} onChange={e=>e.target.value&&set(unique([...values,e.target.value]))}><option value="">{L("add")}</option>{rows.filter(r=>!values.includes(r.id)).map(r=><option key={r.id} value={r.id}>{r[contentLang]||r.en}</option>)}</select></fieldset>;
 }
 function ArticleControls({row,session,dirty,contentLang,references={},media=[],onRefresh}){
- const L=useLabels(),permissions=session?.permissions||[],write=permissions.includes("content.write"),publish=permissions.includes("content.publish");
+ const L=useLabels(),{t}=useContext(Locale),write=permits(session,"Articles","update"),publish=permits(session,"Articles","publish");
  const [data,setData]=useState(null),[metaDirty,setMetaDirty]=useState(false),[categories,setCategories]=useState([]),[date,setDate]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const path="articles/"+row.id+"/";
- useEffect(()=>{let stale=false;setData(null);setMetaDirty(false);setError("");setNotice("");Promise.all([req(path),req("settings/")]).then(([a,b])=>{if(!stale){setData(a);setCategories(b.categories||[]);}}).catch(e=>!stale&&setError(e.message));return()=>{stale=true}},[row.id,row.version]);
+ useEffect(()=>{let stale=false;setData(null);setMetaDirty(false);setError("");setNotice("");Promise.all([req(path),req("settings/")]).then(([a,b])=>{if(!stale){setData(a);setCategories(b.categories||[]);}}).catch(e=>!stale&&setError(studioError(e,t)));return()=>{stale=true}},[row.id,row.version]);
  const update=(k,v)=>{setMetaDirty(true);setData(x=>({...x,[k]:v}));};
- const act=async(method,suffix="",body)=>{setBusy(true);setError("");setNotice("");try{const result=await req(path+suffix,method,body);setData(await req(path));setMetaDirty(false);setNotice(L("ok"));if(suffix==="schedule/"&&result.publishedAt&&onRefresh)await onRefresh();return result;}catch(e){setError(e.message)}finally{setBusy(false)}};
+ const act=async(method,suffix="",body)=>{setBusy(true);setError("");setNotice("");try{const result=await req(path+suffix,method,body);setData(await req(path));setMetaDirty(false);setNotice(L("ok"));if(suffix==="schedule/"&&result.publishedAt&&onRefresh)await onRefresh();return result;}catch(e){setError(studioError(e,t))}finally{setBusy(false)}};
  const editable=write&&!dirty;
  const save=()=>act("PUT","",Object.fromEntries(["category","summary","seoTitle","seoDescription","relatedArticles","relatedProducts","media","sources","modules","tags","revision"].map(k=>[k,data[k]])));
  if(!data)return <section className="card block"><h2>{L("editorial")}</h2><p>{error||L("loading")}</p></section>;
@@ -53,9 +56,9 @@ function ArticleControls({row,session,dirty,contentLang,references={},media=[],o
  {notice&&<p role="status">{notice}</p>}{error&&<p role="alert" className="api-error" dir="auto">{error}</p>}</section>;
 }
 function SiteControls({session}){
- const L=useLabels(),socialWrite=session?.permissions?.includes("accounts.manage"),[social,setSocial]=useState(null),[socialVersion,setSocialVersion]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
- useEffect(()=>{let stale=false;req("social/").then(b=>{if(!stale){setSocial(b.links||[]);setSocialVersion(b.version??null);}}).catch(e=>!stale&&setError(e.message));return()=>{stale=true}},[]);
- const save=async()=>{setBusy(true);setError("");setNotice("");try{await req("social/","PUT",{links:social,...(socialVersion!=null?{version:socialVersion}:{})});const fresh=await req("social/");setSocial(fresh.links||[]);setSocialVersion(fresh.version??null);setNotice(L("ok"));}catch(e){setError(e.message)}finally{setBusy(false)}};
+ const L=useLabels(),{t}=useContext(Locale),socialWrite=permits(session,"Settings","update"),[social,setSocial]=useState(null),[socialVersion,setSocialVersion]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
+ useEffect(()=>{let stale=false;req("social/").then(b=>{if(!stale){setSocial(b.links||[]);setSocialVersion(b.version??null);}}).catch(e=>!stale&&setError(studioError(e,t)));return()=>{stale=true}},[]);
+ const save=async()=>{setBusy(true);setError("");setNotice("");try{await req("social/","PUT",{links:social,...(socialVersion!=null?{version:socialVersion}:{})});const fresh=await req("social/");setSocial(fresh.links||[]);setSocialVersion(fresh.version??null);setNotice(L("ok"));}catch(e){setError(studioError(e,t))}finally{setBusy(false)}};
  const edit=(i,patch)=>setSocial(v=>v.map((x,j)=>i===j?{...x,...patch}:x));
  return <section className="card block settings-social"><h2>{L("social")}</h2>
  {!social?<p className="note">{error||L("loading")}</p>:<>
@@ -70,9 +73,9 @@ function SiteControls({session}){
  </section>;
 }
 function NewsSettings({session}){
- const L=useLabels(),canPublish=session?.permissions?.includes("content.publish"),[state,setState]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
- useEffect(()=>{let stale=false;req("settings/").then(data=>!stale&&setState(data)).catch(e=>!stale&&setError(e.message));return()=>{stale=true}},[]);
- const save=async()=>{setBusy(true);setError("");setNotice("");try{await req("settings/","PUT",{active:state.active,categories:state.categories,...(state.version!=null?{version:state.version}:{})});setState(await req("settings/"));setNotice(L("ok"));}catch(e){setError(e.message)}finally{setBusy(false)}};
+ const L=useLabels(),{t}=useContext(Locale),canPublish=permits(session,"Articles","publish"),[state,setState]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
+ useEffect(()=>{let stale=false;req("settings/").then(data=>!stale&&setState(data)).catch(e=>!stale&&setError(studioError(e,t)));return()=>{stale=true}},[]);
+ const save=async()=>{setBusy(true);setError("");setNotice("");try{await req("settings/","PUT",{active:state.active,categories:state.categories,...(state.version!=null?{version:state.version}:{})});setState(await req("settings/"));setNotice(L("ok"));}catch(e){setError(studioError(e,t))}finally{setBusy(false)}};
  return <section className="card block news-settings"><details><summary>{L("status")}</summary>
  {!state?<p>{error||L("loading")}</p>:<fieldset disabled={busy||!canPublish}><label className="grant-option"><input type="checkbox" checked={state.active===true} onChange={e=>setState(s=>({...s,active:e.target.checked}))}/>{L("active")}</label>
  <div className="social-grid">{(state.categories||[]).map((cat,i)=><fieldset key={cat.slug} className="social-card"><legend>{cat.slug}</legend><label>{L("position")}<input type="number" value={cat.position} onChange={e=>setState(s=>({...s,categories:s.categories.map((x,j)=>i===j?{...x,position:Number(e.target.value)}:x)}))}/></label>{LANGS.map(l=><label key={l}>{l.toUpperCase()}<input dir={l==="ar"?"rtl":"ltr"} value={cat.labels?.[l]||""} onChange={e=>setState(s=>({...s,categories:s.categories.map((x,j)=>i===j?{...x,labels:{...x.labels,[l]:e.target.value}}:x)}))}/></label>)}<label className="grant-option"><input type="checkbox" checked={cat.active!==false} onChange={e=>setState(s=>({...s,categories:s.categories.map((x,j)=>i===j?{...x,active:e.target.checked}:x)}))}/>{L("active")}</label></fieldset>)}</div>

@@ -210,7 +210,7 @@ export function Table({ items, choose, write, compact = false }) {
         <td><div className="identity"><span className="thumb">{x.asset?<Preview mini src={x.asset} mime={data.mime} module={x.module}/>:<Icon name={x.module}/>}</span>
           <span className="truncate"><strong dir="auto" title={label}>{label}</strong>{!compact&&alternate&&alternate!==label&&<small dir="auto" title={alternate}>{alternate}</small>}</span></div></td>
         <td className="secondary">{coverage?<div className="language-badges" dir="ltr">{CONTENT_LANGUAGES.map(l=><bdi key={l} className={coverage[l].filled===coverage[l].total?"complete":"incomplete"} title={t(l)+": "+coverage[l].filled+"/"+coverage[l].total}>{l.toUpperCase()}</bdi>)}</div>:<bdi>—</bdi>}</td>
-        <td><span className={"badge "+status}>{t(status)}</span></td>
+        <td><span className={"badge "+status}>{t(x.module==="Inquiries"&&status==="new"?"newInquiryStatus":status)}</span></td>
         <td><button className="action" type="button" aria-label={t(write?"edit":"view")+": "+label} title={t(write?"edit":"view")} onClick={e=>{e.stopPropagation();choose(x)}}><Action size={17}/></button></td>
       </tr>;
     })}</tbody>
@@ -232,13 +232,14 @@ function PageviewCard(){
  <p className="note visit-note">{t("visitsNote")}{data.since&&<> · {t("trackingSince")}: <bdi>{data.since}</bdi></>}</p></>}
  </section>;
 }
-export function Overview({allowed=[],open,openPage,navGroups=[]}) {
+export function Overview({allowed=[],open,openPage,navGroups=[],session}) {
   const {lang,t}=useContext(Locale), Arrow=lang==="en"?ChevronRight:ChevronLeft;
   const shortcuts=[
     allowed.includes("Pages")&&{label:"pageHome",icon:"Overview",action:()=>openPage("")},
     allowed.includes("CatalogProducts")&&{label:"navProducts",icon:"CatalogProducts",action:()=>open("CatalogProducts")},
     allowed.includes("Articles")&&{label:"navNews",icon:"Articles",action:()=>open("Articles")},
     allowed.includes("SEO")&&{label:"SEO",icon:"SEO",action:()=>open("SEO")},
+    allowed.includes("Inquiries")&&{label:"Inquiries",icon:"Inquiries",action:()=>open("Inquiries")},
   ].filter(Boolean);
   return <div className="studio-overview">
     <section className="dash-welcome card"><div><p className="dash-eyebrow">MIVAN · STUDIO</p><h2>{t("welcomePanel")}</h2><p>{t("overviewSubtitle")}</p></div><img src="/media/mivan-crest.webp" width="76" height="76" alt=""/></section>
@@ -251,7 +252,7 @@ export function Overview({allowed=[],open,openPage,navGroups=[]}) {
         <div className="directory-links">{g.items.map(item=><button type="button" key={item.module||item.path||"home"} onClick={()=>Object.hasOwn(item,"path")?openPage(item.path):open(item.module)}><span>{t(item.label)}</span><Arrow size={15}/></button>)}</div>
       </div>)}</div>
     </section>}
-    {allowed.includes("Pages")&&<PageviewCard/>}
+    {session?.access?.Analytics?.includes("read")&&<PageviewCard/>}
     </div>
   </div>;
 }
