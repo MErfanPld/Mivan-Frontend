@@ -1,0 +1,19 @@
+/* Scoped to the public inquiry confirmation; no global dialog styles. */
+.inquiry-result{position:fixed;inset:0;margin:auto;width:min(92vw,460px);max-width:calc(100vw - 24px);max-height:calc(100dvh - 28px);padding:0;border:1px solid #dfe3e6;border-radius:18px;background:#fff;color:#1a2b3e;box-shadow:0 20px 70px #10203255;overflow:auto}
+.inquiry-result::backdrop{background:rgba(14,28,43,.56);backdrop-filter:blur(4px)}
+.inquiry-result[open]{animation:inquiry-result-in .22s ease-out}
+.inquiry-result-card{position:relative;text-align:center;padding:36px 30px 28px;display:grid;justify-items:center;gap:12px}
+.inquiry-result-close{position:absolute;inset-block-start:12px;inset-inline-end:12px;width:36px;height:36px;display:grid;place-items:center;border:0;background:transparent;color:#566677;border-radius:8px;cursor:pointer}
+.inquiry-result-close:hover{background:#edf2f5}
+.inquiry-result-icon{width:76px;height:76px;display:grid;place-items:center;border-radius:50%;margin-bottom:4px}
+.inquiry-result-icon.success{background:#e7f5ed;color:#18704b}
+.inquiry-result-icon.error{background:#fff1f2;color:#b33546}
+.inquiry-result-brand{font-size:11px;letter-spacing:.2em;color:#527389;font-weight:700;margin:0}
+.inquiry-result-card h2{font-size:clamp(24px,5vw,30px);line-height:1.3;letter-spacing:-.02em;margin:0;text-transform:none;color:#1a2b3e}
+.inquiry-result-copy{margin:0;color:#485a68;line-height:1.7;font-size:16px;max-width:35ch}
+.inquiry-result-action{display:flex;justify-content:center;align-items:center;width:100%;min-height:47px;border:0;border-radius:8px;background:#193e5b;color:white;font-weight:600;font-size:15px;padding:10px 20px;margin-top:9px;cursor:pointer}
+.inquiry-result-action:hover{background:#285676}
+.inquiry-result button:focus-visible{outline:2px solid #427fa5;outline-offset:3px}
+@keyframes inquiry-result-in{from{opacity:0;transform:translateY(9px) scale(.99)}to{opacity:1;transform:none}}
+@media(max-width:480px){.inquiry-result-card{padding:32px 20px 23px}.inquiry-result-icon{width:65px;height:65px}.inquiry-result-copy{font-size:15px}}
+@media(prefers-reduced-motion:reduce){.inquiry-result[open]{animation:none}}

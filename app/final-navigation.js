@@ -21,8 +21,8 @@ export const NAV = {
   'cookie-settings':names('Cookie Settings','إعدادات ملفات تعريف الارتباط','Paramètres des cookies','Настройки cookie'),
   sitemap:names('Sitemap','خريطة الموقع','Plan du site','Карта сайта'),
 };
-export const MAIN_PATHS=['','story','products','manufacturing-technology','news','contact'];
-export const ABOUT_PATHS=['story','company-profile','contact'];
+export const MAIN_PATHS=['story','products','manufacturing-technology','news','contact'];
+export const ABOUT_PATHS=['story','company-profile'];
 export const MANUFACTURING_PATHS=['manufacturing-technology'];
 export const LEGAL_PATHS=['privacy','terms'];
 export const MAIN_MENU_NAME='MIVAN Final Main Navigation';

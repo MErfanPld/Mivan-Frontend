@@ -6,12 +6,12 @@ const catalog={menu:groups.map(slug=>({path:"products/"+slug,title:{en:slug,ar:s
 const paths=[...MAIN_PATHS,...ABOUT_PATHS,...MANUFACTURING_PATHS,...LEGAL_PATHS,...groups.map(p=>"products/"+p),"products/functional-drinks/subgroup","careers","news","articles","new-live","trade/thank-you"];
 test("exact approved root and About navigation; six category links only",()=>{
  const result=buildFinalNavigation({paths,catalog});
- assert.deepEqual(result.main.map(x=>x.path),["","story","products","manufacturing-technology","news","contact"]);
- assert.deepEqual(result.main.map(x=>x.title.en),["Home","About Us","Products","Manufacturing","News & Insights","Contact Us"]);
- assert.deepEqual(result.main[1].children.map(x=>x.path),["story","company-profile","contact"]);
- assert.deepEqual(result.main[2].children.map(x=>x.path),groups.map(p=>"products/"+p));
- assert.ok(result.main[2].children.every(x=>x.children.length===0));
- assert.deepEqual(result.main[3].children.map(x=>x.path),["manufacturing-technology"]);
+ assert.deepEqual(result.main.map(x=>x.path),["story","products","manufacturing-technology","news","contact"]);
+ assert.deepEqual(result.main.map(x=>x.title.en),["About Us","Products","Manufacturing","News & Insights","Contact Us"]);
+ assert.deepEqual(result.main[0].children.map(x=>x.path),["story","company-profile"]);
+ assert.deepEqual(result.main[1].children.map(x=>x.path),groups.map(p=>"products/"+p));
+ assert.ok(result.main[1].children.every(x=>x.children.length===0));
+ assert.deepEqual(result.main[2].children.map(x=>x.path),["manufacturing-technology"]);
  assert.deepEqual(result.legal.map(x=>x.path),["privacy","terms"]);
 });
 test("stale CMS menu and active news cannot reintroduce retired sections",()=>{

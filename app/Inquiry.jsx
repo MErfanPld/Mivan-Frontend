@@ -1,31 +1,32 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import InquiryResult from "./InquiryResult";
 import { api } from "./api";
 import { choose } from "./data";
 
 export default function Inquiry({ l, route }) {
   const t = (...values) => choose(l, ...values);
-  const [message, setMessage] = useState("");
-  const [receipt, setReceipt] = useState("");
+  const [result, setResult] = useState(null);
+  const submitting = useRef(false);
   const [busy, setBusy] = useState(false);
   return (
+    <>
     <form
       className="inquiry"
       onSubmit={async (event) => {
         event.preventDefault();
-        if (busy) return;
+        if (submitting.current) return;
+        submitting.current = true;
         const form = event.currentTarget;
         const data = Object.fromEntries(new FormData(form));
-        setBusy(true);setMessage("");setReceipt("");
+        setBusy(true);setResult(null);
         try {
-          const result = await api.inquire({ ...data, language: l });
-          setReceipt(result.id);
+          await api.inquire({ ...data, language: l });
+          setResult({kind:"success"});
           form.reset();
         } catch (error) {
-          setMessage(error?.status === 429
-            ? t("Too many requests. Please try again later.", "تم إرسال طلبات كثيرة. يرجى المحاولة لاحقًا.", "Trop de demandes. Veuillez réessayer ultérieurement.", "Слишком много запросов. Повторите попытку позже.")
-            : t("Your request was not received. Please check the details and try again.", "لم يتم استلام طلبك. تحقق من التفاصيل وحاول مرة أخرى.", "Votre demande n’a pas été reçue. Vérifiez les informations et réessayez.", "Ваш запрос не получен. Проверьте данные и повторите попытку."));
-        } finally { setBusy(false); }
+          setResult({kind:"error",rateLimited:error?.status===429});
+        } finally { submitting.current=false;setBusy(false); }
       }}
     >
       <p>{t("Use this form to send your inquiry to Golden Wave. Provide only the information needed for your request.", "استخدم هذا النموذج لإرسال استفسارك إلى الموج الذهبي. قدّم فقط المعلومات اللازمة لطلبك.", "Utilisez ce formulaire pour adresser votre demande à Golden Wave. Ne fournissez que les informations nécessaires.", "Отправьте запрос в Golden Wave через эту форму. Укажите только необходимые сведения.")}</p>
@@ -50,8 +51,8 @@ export default function Inquiry({ l, route }) {
         <textarea name="message" minLength="5" maxLength="2000" required disabled={busy} />
       </label>
       <button className="button" disabled={busy} type="submit">{busy?t("Sending…", "جارٍ الإرسال…", "Envoi…", "Отправка…"):t("Send inquiry", "إرسال الاستفسار", "Envoyer la demande", "Отправить запрос")}</button>
-      {receipt && <p role="status">{t("Your inquiry was received. Receipt:", "تم استلام استفسارك. رقم الإيصال:", "Votre demande a été reçue. Référence :", "Ваш запрос получен. Номер обращения:")} <bdi>{receipt}</bdi></p>}
-      {message && <p role="alert">{message}</p>}
     </form>
+    <InquiryResult l={l} result={result} onClose={()=>setResult(null)}/>
+    </>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import InquiryResult from "./InquiryResult";
 import { api } from "./api";
 import { choose } from "./data";
 
@@ -8,8 +9,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export default function TradeInquiry({ l, product, sku }) {
   const t = (...values) => choose(l, ...values);
   const local = (value) => typeof value === "string" ? value : value?.[l] || value?.en || "";
-  const [message, setMessage] = useState("");
-  const [receipt, setReceipt] = useState("");
+  const [result, setResult] = useState(null);
+  const submitting = useRef(false);
   const [busy, setBusy] = useState(false);
   if (!UUID.test(product?.id || "") || !UUID.test(sku?.id || "")) return null;
   const packaging = [local(sku.name), local(sku.packaging), sku.volume ? `${sku.volume} mL` : "", sku.code].filter(Boolean).join(" · ");
@@ -20,26 +21,24 @@ export default function TradeInquiry({ l, product, sku }) {
     </label>
   );
   return (
+    <>
     <form className="inquiry trade-inquiry" onSubmit={async (event) => {
       event.preventDefault();
-      if (busy) return;
+      if (submitting.current) return;
+        submitting.current = true;
       const form = event.currentTarget;
       const data = Object.fromEntries(new FormData(form));
       const { name, email, message, ...details } = data;
-      setBusy(true);
-      setMessage("");
-      setReceipt("");
+      setBusy(true);setResult(null);
       try {
         const result = await api.inquire({name, email, message, topic:"trade", language:l,
           tradeDetails:{...details, productId:product.id, skuId:sku.id}});
         if (!UUID.test(result?.id || "")) throw new Error("Missing receipt");
-        setReceipt(result.id);
+        setResult({kind:"success"});
         form.reset();
       } catch (error) {
-        setMessage(error?.status === 429
-          ? t("Too many requests. Try again later.", "تم إرسال طلبات كثيرة. يرجى المحاولة لاحقًا.", "Trop de demandes. Réessayez plus tard.", "Слишком много запросов. Повторите попытку позже.")
-          : t("The enquiry could not be received. Check all fields and product availability, then try again.", "تعذّر استلام الاستفسار. تحقق من جميع الحقول وتوفر المنتج ثم حاول مجددًا.", "La demande n’a pas pu être reçue. Vérifiez les champs et la disponibilité du produit, puis réessayez.", "Не удалось принять запрос. Проверьте поля и доступность продукта, затем повторите попытку."));
-      } finally { setBusy(false); }
+          setResult({kind:"error",rateLimited:error?.status===429});
+      } finally { submitting.current=false;setBusy(false); }
     }}>
       <p>{t("Contact our sales team about international trade and wholesale supply. This is an enquiry, not an online order.", "تواصل مع فريق المبيعات بشأن التجارة الدولية والتوريد بالجملة. هذا استفسار وليس طلب شراء عبر الإنترنت.", "Contactez notre équipe commerciale au sujet du commerce international et de la vente en gros. Il s’agit d’une demande, pas d’une commande en ligne.", "Свяжитесь с отделом продаж по вопросам международной торговли и оптовых поставок. Это запрос, а не онлайн-заказ.")}</p>
       <label>
@@ -61,8 +60,8 @@ export default function TradeInquiry({ l, product, sku }) {
       <button className="button" type="submit" disabled={busy}>{busy
         ? t("Sending…", "جارٍ الإرسال…", "Envoi…", "Отправка…")
         : t("Send trade enquiry", "إرسال الاستفسار التجاري", "Envoyer la demande commerciale", "Отправить коммерческий запрос")}</button>
-      {receipt && <p role="status">{t("Your enquiry was received. Receipt:", "تم استلام استفسارك. رقم الإيصال:", "Votre demande a été reçue. Référence :", "Ваш запрос получен. Номер обращения:")} <bdi>{receipt}</bdi></p>}
-      {message && <p role="alert">{message}</p>}
     </form>
+    <InquiryResult l={l} result={result} onClose={()=>setResult(null)}/>
+    </>
   );
 }

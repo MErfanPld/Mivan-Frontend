@@ -34,9 +34,9 @@ export function CompanyProfile({ l, path, site }) {
       <h1>{title}</h1>
       {site.seoRows[path]?.fields?.description?.[l]&&<p>{site.seoRows[path].fields.description[l]}</p>}
     </section>}
-    <nav className="company-about-links" aria-label={companyProfile.about[l]}>
-      {aboutPaths.filter(k=>site.routes.includes(k)).map(k=><SiteLink key={k} href={url(l,k)} aria-current={k===path?"page":undefined}>{companyProfile.pages[k].title[l]}</SiteLink>)}
-    </nav>
+    {path!=="contact"&&<nav className="company-about-links" aria-label={companyProfile.about[l]}>
+      {aboutPaths.filter(k=>k!=="contact"&&site.routes.includes(k)).map(k=><SiteLink key={k} href={url(l,k)} aria-current={k===path?"page":undefined}>{companyProfile.pages[k].title[l]}</SiteLink>)}
+    </nav>}
     <div className={"company-profile-body "+(path==="story"?"company-story":"")}>
       {blocks.map((block,i)=><section className="company-profile-block" key={block.id||i}>
         <p className="eyebrow" aria-hidden="true">{String(i+1).padStart(2,"0")}</p>
