@@ -5,7 +5,7 @@ import {
   ExternalLink, ArrowRight, ArrowLeft, Check, Trash2, UploadCloud, X, Info, Settings,
 } from "lucide-react";
 import { api, ApiError, allowedModules, accountModule, editorialModule } from "../api";
-import { Locale, Login, Brand, Switch, Icon, Overview, Table, Modal, Preview } from "./ui";
+import { Locale, Login, Brand, Switch, ThemeControl, Icon, Overview, Table, Modal, Preview } from "./ui";
 import { translator } from "./locale";
 import { templates } from "./templates";
 import Properties from "./Properties";
@@ -29,6 +29,7 @@ function fileLimit(file) {
 export default function Studio() {
   const [lang,setLang] = useState("fa"),
     [session,setSession] = useState(null),
+    [theme,setTheme] = useState("system"),
     [contentLang,setContentLang] = useState("en"),
     [checking,setChecking] = useState(true),
     [section,select] = useState("Overview"),
@@ -68,7 +69,7 @@ export default function Studio() {
   const navGroups=visibleGroups(allowed);
   const catalogScreen=catalogTools.includes(section)&&!row;
   const availableSiteTools=siteTools.filter(g=>allowed.includes(g));
-  const visibleSearchModules=[...new Set([...catalogTools,...siteTools])].filter(g=>allowed.includes(g));
+  const visibleSearchModules=[...new Set([...catalogTools,...siteTools,"Articles"])].filter(g=>allowed.includes(g));
   const restricted=section==="RestrictedCatalog";
   const canWrite = (g) => allowed.includes(g) && (
     g==="Inquiries" ? has("inquiries.manage") :
@@ -92,6 +93,19 @@ export default function Studio() {
   const mayUpload = has("media.upload") && !operational && (!isMedia || !row?.id);
   const effectiveWrite = editable || (!row?.id && isMedia && canCreate("Media"));
 
+  useEffect(()=>{
+    try{const saved=localStorage.getItem("mivan.admin.theme");if(["light","dark","system"].includes(saved))setTheme(saved);}catch{}
+  },[]);
+  useEffect(()=>{
+    const query=window.matchMedia("(prefers-color-scheme: dark)");
+    const apply=()=>{document.documentElement.dataset.theme=theme==="system"?(query.matches?"dark":"light"):theme;};
+    apply();query.addEventListener("change",apply);
+    return()=>query.removeEventListener("change",apply);
+  },[theme]);
+  function changeTheme(value){
+    if(!["light","dark","system"].includes(value))return;
+    setTheme(value);try{localStorage.setItem("mivan.admin.theme",value);}catch{}
+  }
   function language(l) {
     setLang(l);
     document.documentElement.dir=l==="en"?"ltr":"rtl";
@@ -318,7 +332,7 @@ export default function Studio() {
       {expanded===group.id&&<div className="sub">{group.items.map(navItem)}</div>}
     </div>;
   }
-  const langState={lang,setLang:language,t,num};
+  const langState={lang,setLang:language,t,num,theme,setTheme:changeTheme};
   if(checking||!session)return <Locale.Provider value={langState}><Login enter={enter} loading={checking} busy={busy} error={error}/></Locale.Provider>;
 
   const field=lang==="ar"?"ar":"en";
@@ -334,7 +348,11 @@ export default function Studio() {
           {navItem({module:"Overview",label:"Overview",icon:"Overview"})}
           {navGroups.length>0&&<h3>{t("pageDirectory")}</h3>}
           {navGroups.map(navGroup)}
+          {(availableSiteTools.length>0||has("catalog.restricted"))&&<h3>{t("navWebsiteTools")}</h3>}
+          {availableSiteTools.map(module=>navItem({module,label:module,icon:module}))}
+          {has("catalog.restricted")&&navItem({module:"RestrictedCatalog",label:"RestrictedCatalog",icon:"RestrictedCatalog"})}
         </nav>
+        <div className="appearance-area"><ThemeControl/></div>
         <div className="account">
           <div className="avatar">{(session.email||"M")[0].toUpperCase()}</div>
           <div><strong>{session.roles.map(t).join(" · ")||t("role")}</strong><small dir="ltr" title={session.email}>{session.email}</small></div>
@@ -348,7 +366,7 @@ export default function Studio() {
           <button className="searchbox" aria-label={t("quick")} onClick={()=>{find("");show("search");}}><Search/><span>{t("quick")}</span><kbd dir="ltr">Ctrl K</kbd></button>
           <div className="tools">
             <a className="website" target="_blank" rel="noreferrer" aria-label={t("site")} href={pageHref(contentLang,pageScope!==null?pageScope:catalogTools.includes(section)?"products":"")}><ExternalLink/><span>{t("site")}</span></a>
-            <Switch/>{(availableSiteTools.length>0||has("catalog.restricted"))&&<button className="icon" type="button" title={t("navWebsiteTools")} aria-label={t("navWebsiteTools")} onClick={()=>show("tools")}><Settings size={18}/></button>}<button aria-label={t("secureSignIn")} className="icon help" onClick={()=>show("info")}><Info/></button>
+            <Switch/><button aria-label={t("secureSignIn")} className="icon help" onClick={()=>show("info")}><Info/></button>
           </div>
         </header>
         <main>
@@ -363,7 +381,7 @@ export default function Studio() {
           </div>
           {!row&&error&&<p role="alert" className="api-error" dir="auto">{error}</p>}
           {loading&&!row&&<p role="status" className="loading-note">{t("loading")}</p>}
-          {restricted ? <RestrictedCatalog lang={lang} permissions={session.permissions}/> : home ? <Overview {...overview} {...{allowed,open,openPage,choose,canWrite,navGroups}}/> : scoped ? <PageWorkspace path={pageScope} records={scopedRecords} loading={loading} loadError={error} {...{allowed,choose,canWrite,canCreate,create,open,contentLang}}/> : row ? (
+          {restricted ? <RestrictedCatalog lang={lang} permissions={session.permissions}/> : home ? <Overview {...{allowed,open,openPage,navGroups,session}}/> : scoped ? <PageWorkspace path={pageScope} records={scopedRecords} loading={loading} loadError={error} {...{allowed,choose,canWrite,canCreate,create,open,contentLang}}/> : row ? (
             <form onSubmit={event=>{event.preventDefault();commit("save");}}>
               <fieldset disabled={busy} className="editor">
                 <div>
@@ -394,7 +412,7 @@ export default function Studio() {
                         roles={roles} accounts={accounts} grants={grants} references={references} contentLang={!operational?contentLang:undefined}/>
                     </fieldset>
                   </section>}
-                  {row?.id&&row.status!=="archived"&&["Articles","Settings"].includes(section)&&<EditorialControls {...{row,section,session,dirty,contentLang,references,media}} onRefresh={async()=>{const fresh=await api.get(row.id,row.module);edit(fresh);mark(false);setRevision(x=>x+1);}}/>}
+                  {row?.id&&row.status!=="archived"&&section==="Articles"&&<EditorialControls {...{row,section,session,dirty,contentLang,references,media}} onRefresh={async()=>{const fresh=await api.get(row.id,row.module);edit(fresh);mark(false);setRevision(x=>x+1);}}/>}
                   {section==="Users"&&!row.id&&<p className="note">{t("provisionPassword")}</p>}
                   {isRoleLocked&&<p className="note">{t("builtinRole")}</p>}
                 </div>
@@ -435,9 +453,11 @@ export default function Studio() {
               </fieldset>
             </form>
           ) : (
+            <div className="records-layout">
+            {["Settings","Articles"].includes(section)&&<EditorialControls {...{section,session,contentLang}}/>}
             <section className="card records">
+              {section==="Settings"&&<div className="line records-heading"><h2>{t("generalSettings")}</h2></div>}
               {catalogScreen&&<div className="catalog-toolstrip"><button className="link" type="button" onClick={()=>open("CatalogProducts")}>{t("productList")}</button><button type="button" className="link" onClick={()=>open("CatalogGroups")}>{t("mainCategories")}</button><button type="button" className="link" onClick={()=>show("catalogTools")}>{t("catalogDetails")}</button></div>}
-              {section==="Settings"&&<EditorialControls {...{section,session,contentLang}}/>}
               <div className="filters">
                 <label><Search/><input type="search" aria-label={t("search")} placeholder={t("search")} value={q} maxLength={200} onChange={event=>{search(event.target.value);go(0);}}/></label>
                 {!accountModule(section)&&<select aria-label={t("status")} value={status} onChange={event=>{filter(event.target.value);go(0);}}>
@@ -457,7 +477,7 @@ export default function Studio() {
                 <b>{num(page+1)} / {num(pages)}</b>
                 <button aria-label={t("next")} disabled={page+1>=pages||loading} onClick={()=>go(page+1)} className="icon"><Next/></button>
               </div>
-            </section>
+            </section></div>
           )}
         </main>
       </div>

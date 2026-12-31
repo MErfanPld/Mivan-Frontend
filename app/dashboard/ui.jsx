@@ -40,11 +40,11 @@ import {
   Play,
   LockKeyhole,
   Home,
-  ArrowUpRight,
+  ArrowUpRight, Sun, Moon, ChartNoAxesColumn,
 } from "lucide-react";
 import { languages } from "./locale";
 import { CONTENT_LANGUAGES, translationCoverage } from "./translations";
-import { editorialModule } from "../api";
+import { editorialModule,api } from "../api";
 export const Locale = createContext(null);
 export const icons = {
   Overview: LayoutDashboard,
@@ -115,6 +115,14 @@ export function Switch() {
     </label>
   );
 }
+export function ThemeControl({compact=false}){
+  const {t,theme,setTheme}=useContext(Locale);
+  const options=[["light",Sun,"themeLight"],["dark",Moon,"themeDark"],["system",Monitor,"themeSystem"]];
+  return <div className={"theme-control"+(compact?" compact-theme":"")} role="group" aria-label={t("appearance")}>
+    {!compact&&<span className="theme-caption">{t("appearance")}</span>}
+    <div className="theme-options">{options.map(([value,Glyph,label])=><button type="button" key={value} title={t(label)} aria-label={t(label)} aria-pressed={theme===value} data-theme-choice={value} onClick={()=>setTheme(value)}><Glyph size={16}/>{!compact&&<span>{t(label)}</span>}</button>)}</div>
+  </div>;
+}
 export function Modal({ title, children, close }) {
   const ref = useRef(null),
     { t } = useContext(Locale);
@@ -157,7 +165,7 @@ export function Login({ enter, loading, busy, error }) {
     <main className="login">
       <div className="loginImage"><img src="/media/film-collection-mobile.webp" alt="" /></div>
       <section>
-        <Switch />
+        <div className="login-controls"><Switch/><ThemeControl compact/></div>
         <form onSubmit={(event) => {
           event.preventDefault();
           const fields = new FormData(event.currentTarget);
@@ -188,78 +196,62 @@ export function Preview({ src, mini = false, mime = "", module = "" }) {
 }
 
 export function Table({ items, choose, write, compact = false }) {
-  const { t, lang } = useContext(Locale),
-    isProduct = items[0]?.module === "Products",
-    Action = write ? PenLine : Eye;
-  return (
-    <div className="table">
-      <div className="tableRow headings">
-        <span>{t(isProduct ? "product" : "title")}</span>
-        <span>{t(isProduct ? "group" : "languages")}</span>
-        <span>{t("status")}</span>
-        <span>{t("actions")}</span>
-      </div>
-      {items.map((x) => {
-        let data = {};
-        try { data = JSON.parse(x.fields); } catch {}
-        const label = lang === "ar" ? x.ar : x.en;
-        return (
-          <button
-            key={x.id}
-            className="tableRow entry"
-            onClick={() => choose(x)}
-          >
-            <span className="identity">
-              <span
-                className={"thumb " + (isProduct ? "bottle" : "")}
-                style={{
-                  backgroundColor: isProduct ? data.color + "40" : undefined,
-                }}
-              >
-                {x.asset ? (
-                  <Preview mini src={x.asset} mime={data.mime} module={x.module} />
-                ) : (
-                  <Icon name={x.module} />
-                )}
-              </span>
-              <span className="truncate">
-                <strong dir="auto">{label}</strong>
-                {!compact && (
-                  <small dir="auto">{lang === "ar" ? x.en : x.ar}</small>
-                )}
-              </span>
-            </span>
-            <span className="secondary">
-              {isProduct ? t(data.group || "—") : !editorialModule(x.module) ? <bdi>—</bdi> : <span className="language-badges" dir="ltr">
-                {CONTENT_LANGUAGES.map(l=>{const c=translationCoverage(x)[l];return <bdi key={l} className={c.filled===c.total?"complete":"incomplete"} title={t(l)+": "+c.filled+"/"+c.total}>{l.toUpperCase()}</bdi>})}
-              </span>}
-            </span>
-            <span>
-              <span className={"badge " + x.status}>
-                {t(x.module === "Users" ? (data.active ? "active" : "inactive") : x.module === "Roles" ? "active" : x.status)}
-              </span>
-            </span>
-            <span className="action" aria-label={t(write ? "edit" : "view")}>
-              <Action size={16} />
-            </span>
-          </button>
-        );
-      })}
-    </div>
-  );
+  const {t,lang}=useContext(Locale), Action=write?PenLine:Eye;
+  return <div className="table"><table className="studio-table">
+    <colgroup><col className="col-title"/><col className="col-language"/><col className="col-status"/><col className="col-action"/></colgroup>
+    <thead><tr className="headings tableRow"><th scope="col">{t("title")}</th><th scope="col">{t("languages")}</th><th scope="col">{t("status")}</th><th scope="col">{t("actions")}</th></tr></thead>
+    <tbody>{items.map(x=>{
+      let data={};try{data=JSON.parse(x.fields)}catch{}
+      const label=(lang==="ar"?x.ar:x.en)||x.en||x.ar||"—";
+      const alternate=lang==="ar"?x.en:x.ar;
+      const status=x.module==="Users"?(data.active!==false?"active":"inactive"):x.module==="Roles"?"active":x.status;
+      const coverage=editorialModule(x.module)?translationCoverage(x):null;
+      return <tr key={x.id} className="tableRow entry" onClick={()=>choose(x)}>
+        <td><div className="identity"><span className="thumb">{x.asset?<Preview mini src={x.asset} mime={data.mime} module={x.module}/>:<Icon name={x.module}/>}</span>
+          <span className="truncate"><strong dir="auto" title={label}>{label}</strong>{!compact&&alternate&&alternate!==label&&<small dir="auto" title={alternate}>{alternate}</small>}</span></div></td>
+        <td className="secondary">{coverage?<div className="language-badges" dir="ltr">{CONTENT_LANGUAGES.map(l=><bdi key={l} className={coverage[l].filled===coverage[l].total?"complete":"incomplete"} title={t(l)+": "+coverage[l].filled+"/"+coverage[l].total}>{l.toUpperCase()}</bdi>)}</div>:<bdi>—</bdi>}</td>
+        <td><span className={"badge "+status}>{t(status)}</span></td>
+        <td><button className="action" type="button" aria-label={t(write?"edit":"view")+": "+label} title={t(write?"edit":"view")} onClick={e=>{e.stopPropagation();choose(x)}}><Action size={17}/></button></td>
+      </tr>;
+    })}</tbody>
+  </table></div>;
+}
+function PageviewCard(){
+ const {t,lang,num}=useContext(Locale);
+ const [state,setState]=useState({loading:true,data:null});
+ useEffect(()=>{const c=new AbortController();api.pageviews(c.signal).then(data=>!c.signal.aborted&&setState({loading:false,data})).catch(()=>!c.signal.aborted&&setState({loading:false,data:null}));return()=>c.abort()},[]);
+ const data=state.data, days=data?.days||[], max=Math.max(1,...days.filter(d=>!data?.since||d.date>=data.since).map(d=>d.views));
+ const date=d=>new Intl.DateTimeFormat(lang,{month:"short",day:"numeric",timeZone:"UTC"}).format(new Date(d+"T00:00:00Z"));
+ return <section className="card visit-card"><div className="line visit-head"><div><h2>{t("pageviews")}</h2><small>{t("lastSevenDays")}</small></div><span className="dash-icon"><ChartNoAxesColumn size={21}/></span></div>
+ {state.loading?<p className="visit-empty" role="status">{t("visitsLoading")}</p>:!data?<p className="visit-empty" role="status">{t("visitsUnavailable")}</p>:<>
+ <div className="visit-total"><strong>{num(data.today)}</strong><span>{t("viewsToday")}</span></div>
+ <div className="visit-chart" role="list" aria-label={t("lastSevenDays")}>{days.map(d=>{
+   const observed=!data.since||d.date>=data.since;
+   return <div role="listitem" className="visit-day" key={d.date} title={d.date+": "+(observed?num(d.views):"—")}><b>{observed?num(d.views):"—"}</b><div className="visit-track"><i style={{height:observed?Math.max(3,100*d.views/max)+"%":"0%"}}/></div><span>{date(d.date)}</span></div>;
+ })}</div>
+ <p className="note visit-note">{t("visitsNote")}{data.since&&<> · {t("trackingSince")}: <bdi>{data.since}</bdi></>}</p></>}
+ </section>;
 }
 export function Overview({allowed=[],open,openPage,navGroups=[]}) {
-  const {lang,t}=useContext(Locale);
-  const Arrow=lang==="en"?ChevronRight:ChevronLeft;
+  const {lang,t}=useContext(Locale), Arrow=lang==="en"?ChevronRight:ChevronLeft;
+  const shortcuts=[
+    allowed.includes("Pages")&&{label:"pageHome",icon:"Overview",action:()=>openPage("")},
+    allowed.includes("CatalogProducts")&&{label:"navProducts",icon:"CatalogProducts",action:()=>open("CatalogProducts")},
+    allowed.includes("Articles")&&{label:"navNews",icon:"Articles",action:()=>open("Articles")},
+    allowed.includes("SEO")&&{label:"SEO",icon:"SEO",action:()=>open("SEO")},
+  ].filter(Boolean);
   return <div className="studio-overview">
+    <section className="dash-welcome card"><div><p className="dash-eyebrow">MIVAN · STUDIO</p><h2>{t("welcomePanel")}</h2><p>{t("overviewSubtitle")}</p></div><img src="/media/mivan-crest.webp" width="76" height="76" alt=""/></section>
+    {shortcuts.length>0&&<div className="dash-shortcuts">{shortcuts.map(x=><button type="button" className="card dash-shortcut" key={x.label} onClick={x.action}><span className="dash-icon"><Icon name={x.icon} size={21}/></span><strong>{t(x.label)}</strong><Arrow size={17}/></button>)}</div>}
+    <div className="dash-layout">
     {navGroups.length>0&&<section className="card studio-directory">
       <div className="line"><h2>{t("pageDirectory")}</h2><span className="directory-caption">{t("quickAccess")}</span></div>
       <div className="directory-grid">{navGroups.map(g=><div key={g.id} className="directory-group">
         <div className="directory-head"><Icon name={g.icon} size={19}/><strong>{t(g.label)}</strong></div>
-        <div className="directory-links">{g.items.map(item=><button type="button" key={item.module||item.path||"home"} onClick={()=>Object.hasOwn(item,"path")?openPage(item.path):open(item.module)}>
-          <span>{t(item.label)}</span><Arrow size={15}/>
-        </button>)}</div>
+        <div className="directory-links">{g.items.map(item=><button type="button" key={item.module||item.path||"home"} onClick={()=>Object.hasOwn(item,"path")?openPage(item.path):open(item.module)}><span>{t(item.label)}</span><Arrow size={15}/></button>)}</div>
       </div>)}</div>
     </section>}
+    {allowed.includes("Pages")&&<PageviewCard/>}
+    </div>
   </div>;
 }

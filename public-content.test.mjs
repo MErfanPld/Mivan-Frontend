@@ -11,7 +11,7 @@ test("empty or unavailable API keeps routes but never displays or indexes sample
  assert.ok(site.routes.includes("products")&&site.routes.includes("manufacturing-technology")&&!site.routes.includes("cookie-settings"));
  assert.equal(site.catalog.products.length,0);
  assert.equal(pageSeo(site,"manufacturing-technology","en").indexable,false);
- assert.ok(!site.routes.includes("news"));
+ assert.ok(site.routes.includes("news"));
  assert.equal(pageSeo(site,"news","en").indexable,false);
  assert.equal(site.products.length,0);
  assert.equal(site.articles.length,0);
@@ -119,13 +119,13 @@ test("manufacturing body is bilingual, optional published section video, untrans
  assert.equal(projectPublicSite(rows.slice(1),null,true).sections["manufacturing-technology"][0].video,null);
 });
 
-test("retired news is absent from every locale, even if a published record exists",()=>{
+test("restored news landing is available in every locale with no legacy sample content",()=>{
  const records=[
    r(101,"Pages",{path:"news",heading:pair("Old News","الأخبار القديمة"),sections:[id(102)]}),
    r(102,"Sections",{path:"news",page:id(101),position:1,body:pair("Old sample news","نموذج قديم")})
  ];
  const site=projectPublicSite(records,null,true,{news:{active:false,categories:[],articles:[]}});
- assert.deepEqual(site.finalNav.main.map(x=>x.path),["","story","products","manufacturing-technology","contact"]);
+ assert.deepEqual(site.finalNav.main.map(x=>x.path),["","story","products","manufacturing-technology","news","contact"]);
  assert.deepEqual(site.finalNav.main.at(-1).children,[]);
  for(const l of ["en","ar","fr","ru"]){
    assert.ok(site.finalNav.main.at(-1).title[l]);

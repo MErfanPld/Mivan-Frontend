@@ -106,3 +106,21 @@ test("studio CMS pagination and search omit retired pages without deleting store
   assert.ok(allowedModules(["content.read"]).includes("CatalogDocuments"));
  }finally{globalThis.fetch=old}
 });
+
+test("analytics transports only route and locale, and validates real aggregate response",async()=>{
+ const originalFetch=globalThis.fetch;
+ const calls=[];
+ globalThis.fetch=async (url,options)=>{
+   calls.push([url,options]);
+   if(url.includes("auth/csrf"))return Response.json({token:"testcsrf"});
+   if(url.includes("analytics/pageview/"))return new Response(null,{status:204});
+   if(url.includes("analytics/pageviews/"))return Response.json({days:[{date:"2026-12-31",views:2}],today:2,timezone:"Asia/Muscat",since:"2026-12-31"});
+   return Response.json({detail:"Unexpected"},{status:404});
+ };
+ try{
+   await api.pageview("story","en");
+   const hit=calls.find(([url])=>url.includes("analytics/pageview/"));
+   assert.deepEqual(JSON.parse(hit[1].body),{path:"story",language:"en"});
+   assert.equal((await api.pageviews()).today,2);
+ }finally{globalThis.fetch=originalFetch}
+});

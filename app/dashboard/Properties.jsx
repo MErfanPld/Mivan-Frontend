@@ -69,20 +69,24 @@ function Fields({value,set,path=[],options,labelOverride}){
     const videoTriplet=module==="Videos"&&path.length===1&&CONTENT_LANGUAGES.includes(key);
     const fixed=articlePair||videoTriplet;
     const labels=articlePair?["heading","body"]:videoTriplet?["caption","heading","cta"]:[];
-    return <fieldset><legend>{title}</legend>
-      {value.map((v,i)=><div key={i}>
-        <Fields value={v} path={[...path,i]} set={next=>set(value.map((item,j)=>j===i?next:item))} options={options} labelOverride={labels[i]}/>
-        {!fixed&&<button type="button" onClick={()=>set(value.filter((_,j)=>j!==i))}>{t("removeItem")}</button>}
-      </div>)}
+    return <fieldset className="field-array"><legend>{title}</legend>
+      {value.map((v,i)=>{
+        const fields=<><Fields value={v} path={[...path,i]} set={next=>set(value.map((item,j)=>j===i?next:item))} options={options} labelOverride={labels[i]}/>
+        {!fixed&&<button type="button" onClick={()=>set(value.filter((_,j)=>j!==i))}>{t("removeItem")}</button>}</>;
+        return module==="Settings"&&key==="contacts"&&v&&typeof v==="object"?<details className="contact-item" key={i}><summary><span>{v.label?.[contentLang]||v.label?.en||t(v.type)||num(i+1)}</span><small dir="ltr">{v.url||""}</small></summary>{fields}</details>:<div className="field-array-item" key={i}>{fields}</div>;
+      })}
       {!fixed&&<button type="button" onClick={()=>set([...value,arrayItem(module,path)])}>{t("add")}</button>}
     </fieldset>;
   }
   if(module==="Inquiries"&&key==="tradeDetails")return <fieldset disabled><legend>{t("tradeDetails")}</legend><pre className="json" dir="auto">{JSON.stringify(value,null,2)}</pre></fieldset>;
-  if(value&&typeof value==="object")return <fieldset><legend>{title}</legend>
+  if(value&&typeof value==="object")return <fieldset className={path.length?"field-object":"field-root"}><legend>{title}</legend>
     {module==="Settings"&&key==="labels"&&<label>{t("addLabel")}<select value="" onChange={event=>{
       const name=event.target.value;if(name)set(Object.fromEntries(CONTENT_LANGUAGES.map(l=>[l,{...(value[l]||{}),[name]:""}])));
     }}><option value="">—</option>{labelKeys.filter(name=>!CONTENT_LANGUAGES.some(l=>Object.hasOwn(value[l]||{},name))).map(name=><option key={name} value={name}>{t(name)}</option>)}</select></label>}
-    {Object.entries(value).filter(([k])=>!contentLang||!(localizedMap(value)||(!path.length&&["Articles","Videos"].includes(module)))||!CONTENT_LANGUAGES.includes(k)||k===contentLang).map(([k,v])=><Fields key={k} value={v} path={[...path,k]} set={next=>set({...value,[k]:next})} options={options}/>)}
+    {Object.entries(value).filter(([k])=>!contentLang||!(localizedMap(value)||(!path.length&&["Articles","Videos"].includes(module)))||!CONTENT_LANGUAGES.includes(k)||k===contentLang).map(([k,v])=>{
+      const field=<Fields value={v} path={[...path,k]} set={next=>set({...value,[k]:next})} options={options}/>;
+      return module==="Settings"&&!path.length&&["labels","links"].includes(k)?<details key={k} className="advanced-fields"><summary>{t(k)}</summary>{field}</details>:<div key={k} className={v&&typeof v==="object"?"field-cell field-wide":"field-cell"}>{field}</div>;
+    })}
   </fieldset>;
   if(typeof value==="boolean")return <label className="grant-option">
     <input type="checkbox" checked={value} onChange={e=>set(e.target.checked)}/>{title}

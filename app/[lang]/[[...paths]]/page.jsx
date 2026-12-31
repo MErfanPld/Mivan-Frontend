@@ -1,4 +1,5 @@
 import SiteLink from "../../SiteLink";
+import PublicPageView from "../../PublicPageView";
 import {notFound,permanentRedirect} from "next/navigation";
 import {CompanyProfile} from "../../CompanyProfile";
 import {companyProfile} from "../../company-profile";
@@ -6,7 +7,7 @@ import FinalNavigation from "../../FinalNavigation";
 import ProductCatalog from "../../ProductCatalog";
 import {Manufacturing} from "../../Manufacturing";
 import {manufacturingPaths} from "../../manufacturing-copy";
-import {SocialLinks} from "../../NewsInsights";
+import {NewsInsights,SocialLinks} from "../../NewsInsights";
 import {NAV} from "../../final-navigation";
 import {isRetiredPage} from "../../retired-pages";
 import {Film} from "../../interactions";
@@ -106,11 +107,12 @@ export default async function Page({params}){
  if(path==="production")permanentRedirect(url(l,"manufacturing-technology"));
  if(path==="drinks"||path.startsWith("drinks/")){const slug=path.split("/").at(-1),match=site.catalog.products.find(x=>x.path.endsWith("/product/"+slug));permanentRedirect(url(l,match?.path||"products"));}
  if(path==="articles"||path.startsWith("articles/")){const slug=path.split("/").at(-1),match=site.news.articles.find(x=>x.slug===slug);permanentRedirect(url(l,match?.path||"news"));}
- const seo=pageSeo(site,path,l),ready=contentReady(site,path,l),newCatalog=site.catalog.routes.includes(path);
- const view=newCatalog?<ProductCatalog l={l} catalog={site.catalog} path={path}/>:!ready?<PendingPage l={l} path={path} site={site}/>:!path?<Home l={l} site={site}/>:manufacturingPaths.includes(path)?<Manufacturing l={l} path={path} site={site}/>:path==="sitemap"?<Sitemap l={l} site={site}/>:path==="trade/thank-you"?<ThankYou l={l}/>:companyProfile.pages[path]?<CompanyProfile l={l} path={path} site={site}/>:<ApprovedPage l={l} path={path} site={site}/>;
+ const seo=pageSeo(site,path,l),ready=contentReady(site,path,l),newCatalog=site.catalog.routes.includes(path),newNews=site.news.routes.includes(path);
+ const view=newCatalog?<ProductCatalog l={l} catalog={site.catalog} path={path}/>:!ready?<PendingPage l={l} path={path} site={site}/>:!path?<Home l={l} site={site}/>:newNews?<NewsInsights l={l} path={path} site={site}/>:manufacturingPaths.includes(path)?<Manufacturing l={l} path={path} site={site}/>:path==="sitemap"?<Sitemap l={l} site={site}/>:path==="trade/thank-you"?<ThankYou l={l}/>:companyProfile.pages[path]?<CompanyProfile l={l} path={path} site={site}/>:<ApprovedPage l={l} path={path} site={site}/>;
  const article=site.news.byPath[path],product=site.catalog.nodes[path]?.kind==="product"?site.catalog.nodes[path]:null;
  const image=ready?(product?.media?.[0]||product?.skus?.[0]?.media?.[0]||article?.image||null):null;
  return <>
+  {process.env.MIVAN_QA_PREVIEW!=="1"&&process.env.VERCEL_ENV!=="preview"&&<PublicPageView lang={l} path={path}/>}
   <FinalNavigation l={l} paths={path} siteNav={{labels:site.labels,brand:site.brand,logo:site.logo,tree:site.finalNav.main}} light={!!path||!ready}/>
   <main data-route={path||"home"} data-api-connected={site.connected?"true":"false"} data-content-source={ready?"published-api":"pending-approval"}>
     {ready&&<script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify({"@context":"https://schema.org","@type":product?"Product":article?"Article":path?"WebPage":"Organization",name:path?publicRouteTitle(site,path,l):site.brand[l],headline:article?.content?.[l]?.title,datePublished:article?.publishedAt,dateModified:article?.updatedAt||article?.publishedAt,keywords:article?.tags?.map(t=>t[l]).filter(Boolean).join(", ")||undefined,image:image?origin+image:undefined,url:origin+url(l,seo.canonical)}).replaceAll("<","\\u003c")}}/>}

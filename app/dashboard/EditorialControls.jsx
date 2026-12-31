@@ -55,15 +55,33 @@ function ArticleControls({row,session,dirty,contentLang,references={},media=[],o
 function SiteControls({session}){
  const L=useLabels(),socialWrite=session?.permissions?.includes("accounts.manage"),[social,setSocial]=useState(null),[socialVersion,setSocialVersion]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  useEffect(()=>{let stale=false;req("social/").then(b=>{if(!stale){setSocial(b.links||[]);setSocialVersion(b.version??null);}}).catch(e=>!stale&&setError(e.message));return()=>{stale=true}},[]);
- const save=async(path,data)=>{setBusy(true);setError("");setNotice("");try{await req(path,"PUT",data);const fresh=await req("social/");setSocial(fresh.links||[]);setSocialVersion(fresh.version??null);setNotice(L("ok"));}catch(e){setError(e.message)}finally{setBusy(false)}};
- if(!social)return <section className="card block"><h2>{L("social")}</h2><p>{error||L("loading")}</p></section>;
- return <section className="card block"><h2>{L("social")}</h2><fieldset disabled={busy||!socialWrite}>{social.map((s,i)=><fieldset key={i}><legend>{s.platform}</legend><label>{L("link")}<input type="url" placeholder="https://" value={s.url||""} onChange={e=>setSocial(v=>v.map((x,j)=>i===j?{...x,url:e.target.value}:x))}/></label>
- <label>{L("position")}<input type="number" value={s.position} onChange={e=>setSocial(v=>v.map((x,j)=>i===j?{...x,position:Number(e.target.value)}:x))}/></label><label className="grant-option"><input type="checkbox" checked={s.active===true} onChange={e=>setSocial(v=>v.map((x,j)=>i===j?{...x,active:e.target.checked}:x))}/>{L("active")}</label><button type="button" onClick={()=>setSocial(v=>v.filter((_,j)=>i!==j))}>{L("remove")}</button></fieldset>)}
- <select aria-label={L("add")} value="" onChange={e=>e.target.value&&setSocial(v=>[...v,{platform:e.target.value,url:"",position:v.length+1,active:false}])}><option value="">{L("add")}</option>{PLATFORMS.filter(p=>!social.some(s=>s.platform===p)).map(p=><option key={p}>{p}</option>)}</select><button type="button" className="secondary-action" onClick={()=>save("social/",{links:social,...(socialVersion!=null?{version:socialVersion}:{})})}>{L("save")}</button></fieldset>
- {notice&&<p role="status">{notice}</p>}{error&&<p role="alert" className="api-error" dir="auto">{error}</p>}</section>;
+ const save=async()=>{setBusy(true);setError("");setNotice("");try{await req("social/","PUT",{links:social,...(socialVersion!=null?{version:socialVersion}:{})});const fresh=await req("social/");setSocial(fresh.links||[]);setSocialVersion(fresh.version??null);setNotice(L("ok"));}catch(e){setError(e.message)}finally{setBusy(false)}};
+ const edit=(i,patch)=>setSocial(v=>v.map((x,j)=>i===j?{...x,...patch}:x));
+ return <section className="card block settings-social"><h2>{L("social")}</h2>
+ {!social?<p className="note">{error||L("loading")}</p>:<>
+ <fieldset disabled={busy||!socialWrite} className="social-fields">
+ <div className="social-grid">{social.map((s,i)=><fieldset key={s.platform} className="social-card">
+ <div className="social-title"><strong dir="ltr">{s.platform}</strong><label className="grant-option"><input type="checkbox" checked={s.active===true} onChange={e=>edit(i,{active:e.target.checked})}/>{L("active")}</label></div>
+ <label>{L("link")}<input type="url" dir="ltr" placeholder="https://" value={s.url||""} onChange={e=>edit(i,{url:e.target.value})}/></label>
+ <div className="social-bottom"><label>{L("position")}<input type="number" min="0" value={s.position} onChange={e=>edit(i,{position:Number(e.target.value)})}/></label><button type="button" className="danger-text" onClick={()=>setSocial(v=>v.filter((_,j)=>i!==j))}>{L("remove")}</button></div>
+ </fieldset>)}</div>
+ {socialWrite&&<div className="social-actions"><select aria-label={L("add")} value="" onChange={e=>e.target.value&&setSocial(v=>[...v,{platform:e.target.value,url:"",position:v.length+1,active:false}])}><option value="">{L("add")}</option>{PLATFORMS.filter(p=>!social.some(s=>s.platform===p)).map(p=><option key={p}>{p}</option>)}</select><button type="button" className="primary" onClick={save}>{L("save")}</button></div>}
+ </fieldset>{notice&&<p role="status" className="note">{notice}</p>}{error&&<p role="alert" className="api-error" dir="auto">{error}</p>}</>}
+ </section>;
+}
+function NewsSettings({session}){
+ const L=useLabels(),canPublish=session?.permissions?.includes("content.publish"),[state,setState]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
+ useEffect(()=>{let stale=false;req("settings/").then(data=>!stale&&setState(data)).catch(e=>!stale&&setError(e.message));return()=>{stale=true}},[]);
+ const save=async()=>{setBusy(true);setError("");setNotice("");try{await req("settings/","PUT",{active:state.active,categories:state.categories,...(state.version!=null?{version:state.version}:{})});setState(await req("settings/"));setNotice(L("ok"));}catch(e){setError(e.message)}finally{setBusy(false)}};
+ return <section className="card block news-settings"><details><summary>{L("status")}</summary>
+ {!state?<p>{error||L("loading")}</p>:<fieldset disabled={busy||!canPublish}><label className="grant-option"><input type="checkbox" checked={state.active===true} onChange={e=>setState(s=>({...s,active:e.target.checked}))}/>{L("active")}</label>
+ <div className="social-grid">{(state.categories||[]).map((cat,i)=><fieldset key={cat.slug} className="social-card"><legend>{cat.slug}</legend><label>{L("position")}<input type="number" value={cat.position} onChange={e=>setState(s=>({...s,categories:s.categories.map((x,j)=>i===j?{...x,position:Number(e.target.value)}:x)}))}/></label>{LANGS.map(l=><label key={l}>{l.toUpperCase()}<input dir={l==="ar"?"rtl":"ltr"} value={cat.labels?.[l]||""} onChange={e=>setState(s=>({...s,categories:s.categories.map((x,j)=>i===j?{...x,labels:{...x.labels,[l]:e.target.value}}:x)}))}/></label>)}<label className="grant-option"><input type="checkbox" checked={cat.active!==false} onChange={e=>setState(s=>({...s,categories:s.categories.map((x,j)=>i===j?{...x,active:e.target.checked}:x)}))}/>{L("active")}</label></fieldset>)}</div>
+ {canPublish&&<button type="button" className="primary" onClick={save}>{L("save")}</button>}</fieldset>}
+ {notice&&<p role="status">{notice}</p>}{error&&<p className="api-error" role="alert">{error}</p>}</details></section>;
 }
 export default function EditorialControls({row,section,session,dirty,contentLang,references,media,onRefresh}){
  if(section==="Articles"&&row?.id)return <ArticleControls {...{row,session,dirty,contentLang,references,media,onRefresh}}/>;
- if(section==="Settings")return <SiteControls {...{session,contentLang}}/>;
+ if(section==="Settings"&&!row)return <SiteControls {...{session}}/>;
+ if(section==="Articles"&&!row)return <NewsSettings {...{session}}/>;
  return null;
 }

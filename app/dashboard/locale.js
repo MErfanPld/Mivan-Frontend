@@ -1,5 +1,18 @@
 export const languages = { fa: "فارسی", en: "English", ar: "العربية" };
 const messages = {
+  appearance:["ظاهر پنل","Appearance","مظهر اللوحة"],
+  themeLight:["روشن","Light","فاتح"],themeDark:["تیره","Dark","داكن"],themeSystem:["سیستم","System","النظام"],
+  welcomePanel:["خوش آمدید","Welcome back","أهلاً بك"],
+  overviewSubtitle:["محتوا و تنظیمات وب‌سایت را از اینجا مدیریت کنید.","Manage your website content and settings from one place.","أدر محتوى الموقع وإعداداته من مكان واحد."],
+  pageviews:["بازدید وب‌سایت","Website page views","مشاهدات الموقع"],
+  viewsToday:["بازدید امروز","Today's page views","مشاهدات اليوم"],
+  lastSevenDays:["۷ روز گذشته","Last 7 days","آخر ٧ أيام"],
+  trackingSince:["شروع ثبت آمار","Tracking started","بدأ التسجيل"],
+  visitsNote:["تعداد باز شدن صفحات؛ نه تعداد کاربران یکتا.","Page views, not unique visitors.","مشاهدات الصفحات، وليست زيارات فريدة."],
+  visitsUnavailable:["آمار بازدید هنوز در دسترس نیست.","Page-view data is not available yet.","بيانات المشاهدات غير متاحة بعد."],
+  visitsLoading:["در حال دریافت آمار…","Loading statistics…","جار تحميل الإحصاءات…"],
+  generalSettings:["تنظیمات عمومی سایت","General website settings","إعدادات الموقع العامة"],
+  advancedOptions:["گزینه‌های پیشرفته","Advanced options","خيارات متقدمة"],
   mainCategories:["دسته‌بندی‌های اصلی","Main categories","الفئات الرئيسية"],
   catalogDetails:["جزئیات محصولات","Product details & settings","تفاصيل المنتجات والإعدادات"],
   navAbout:["درباره ما","About us","من نحن"],

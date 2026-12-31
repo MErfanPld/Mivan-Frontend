@@ -125,6 +125,15 @@ async function list(module,options={}) {
 
 export const api = {
   async csrf() { await refreshCSRF(); },
+  async pageview(path,language) {
+    // No visitor identifier. Only the current public route and locale.
+    return request("analytics/pageview/",{method:"POST",data:{path,language}});
+  },
+  async pageviews(signal) {
+    const result=await request("admin/analytics/pageviews/?days=7",{signal});
+    if(!Array.isArray(result.days)||!Number.isSafeInteger(result.today)||result.today<0||!result.days.every(d=>/^\d{4}-\d{2}-\d{2}$/.test(d.date)&&Number.isSafeInteger(d.views)&&d.views>=0))throw new ApiError(502,"Invalid analytics response.");
+    return result;
+  },
   async session(signal) { return request("auth/session/", { signal }); },
   async login(email, password) {
     csrf = ""; await refreshCSRF();

@@ -9,8 +9,8 @@ import {translator} from "./app/dashboard/locale.js";
 test("sidebar contains only core pages and one products entry under actual grants",()=>{
  const admin=allowedModules(["content.read","content.write","accounts.manage","inquiries.manage"]);
  const modules=visibleGroups(admin).flatMap(g=>g.items).filter(i=>i.module).map(i=>i.module);
- assert.deepEqual(modules,["CatalogProducts"]);
- assert.deepEqual(visibleGroups(admin).map(g=>g.id),["home","about","products","manufacturing","morePages"]);
+ assert.deepEqual(modules,["CatalogProducts","Articles"]);
+ assert.deepEqual(visibleGroups(admin).map(g=>g.id),["home","about","products","manufacturing","news","morePages"]);
  assert.deepEqual(visibleGroups(["Users","Roles"]),[]);
  assert.deepEqual(visibleGroups([]),[]);
 }); 
@@ -20,7 +20,7 @@ test("canonical site paths are represented exactly; redirect aliases excluded",(
   for(const path of [...ABOUT_PATHS,...MANUFACTURING_PATHS,...LEGAL_PATHS,"","sitemap","trade/thank-you"])assert.ok(paths.includes(path),path);
   assert.ok(RETIRED_PAGES.every(p=>!paths.includes(p)));
   assert.ok(!paths.includes("drinks")&&!paths.includes("production")&&!paths.includes("quality")&&!paths.includes("articles"));
-  assert.deepEqual(MAIN_PATHS,["","story","products","manufacturing-technology","contact"]);
+  assert.deepEqual(MAIN_PATHS,["","story","products","manufacturing-technology","news","contact"]);
   assert.equal(groupFor("Pages","story"),"about");
   assert.equal(groupFor("Pages",""),"home");
   assert.equal(pageHref("ar",""),"/ar/");

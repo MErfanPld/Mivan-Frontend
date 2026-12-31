@@ -158,7 +158,7 @@ export function projectPublicSite(records = [], manifest = null, connected = fal
   const pageRecords = byModule("Pages").filter(r => publicPath(r.fields.path) !== null&&isMainSitePage(r.fields.path));
   const pages = Object.fromEntries(pageRecords.map(r => [r.fields.path, r]));
   const pageById = Object.fromEntries(pageRecords.map(r => [r.id, r.fields.path]));
-  const routeSet = new Set([...MAIN_SITE_PAGES,...routes.filter(path=>path==="production"||path==="drinks"||path.startsWith("drinks/"))]);
+  const routeSet = new Set([...MAIN_SITE_PAGES,...routes.filter(path=>path==="production"||path==="drinks"||path.startsWith("drinks/")||path==="articles"||path.startsWith("articles/"))]);
   const catalog=projectCatalog(records,mediaFor);
   catalog.routes.forEach(path=>routeSet.add(path));
   const livePaths=new Set(Object.keys(pages));
@@ -206,7 +206,7 @@ export function projectPublicSite(records = [], manifest = null, connected = fal
   for(const product of catalog.products){productById[product.id]=product.path;livePaths.add(product.path);}
   for(const path of catalog.routes)if(path!=="products")livePaths.add(path);
   const news=projectNewsEditorial(editorialFeed,{mediaFor,productById});
-  // News records remain recoverable but the public news routes are retired.
+  news.routes.forEach(path=>{routeSet.add(path);livePaths.add(path)});
   const normalizedArticles = articles.map(a => ({...a, image: media(a.image)}));
   for (const record of byModule("Articles").filter(r => slug(r.fields.slug))) {
     const f = record.fields;
@@ -228,7 +228,7 @@ export function projectPublicSite(records = [], manifest = null, connected = fal
       publicationDate:str(f.publicationDate || f.publishedAt),
     };
     if (idx >= 0) normalizedArticles[idx] = a; else normalizedArticles.push(a);
-    // Legacy article routes are retired as well.
+    routeSet.add("articles/" + a.slug); livePaths.add("articles/"+a.slug);
   }
   const href = (value) => {
     const path = publicPath(value);

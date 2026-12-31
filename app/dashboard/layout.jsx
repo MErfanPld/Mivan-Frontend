@@ -7,7 +7,7 @@ export const metadata = {
 };
 export default function Layout({ children }) {
   return (
-    <html lang="fa" dir="rtl">
+    <html lang="fa" dir="rtl" suppressHydrationWarning>
       <body>{children}</body>
     </html>
   );

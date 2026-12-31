@@ -32,10 +32,11 @@ export const menuGroups = [
   {id:"about",label:"navAbout",icon:"Pages",items:pages("story","company-profile","contact")},
   {id:"products",label:"navProducts",icon:"CatalogProducts",items:[mod("CatalogProducts","navProducts")]},
   {id:"manufacturing",label:"navManufacturing",icon:"Factory",items:pages("manufacturing-technology")},
+  {id:"news",label:"navNews",icon:"Articles",items:[mod("Articles","navNews")]},
   {id:"morePages",label:"navMorePages",icon:"Pages",items:pages("privacy","terms","sitemap","trade/thank-you")},
 ];
 export const catalogTools=["CatalogProducts","CatalogGroups","CatalogBrands","CatalogSKUs","CatalogSubgroups","CatalogFields","CatalogDocuments"];
-export const siteTools=["Media","Settings","Users","Roles","Inquiries"];
+export const siteTools=["Settings","SEO","Media","Users","Roles","Inquiries"];
 export function visibleGroups(allowed) {
   return menuGroups.map(g=>({...g,items:g.items.filter(item=>allowed.includes(item.module||"Pages")&&!isRetiredStudioModule(item.module))})).filter(g=>g.items.length);
 }

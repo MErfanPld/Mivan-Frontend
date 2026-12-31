@@ -13,6 +13,8 @@ const endpoints = [
   ["auth/login", ["POST"]],
   ["auth/logout", ["POST"]],
   ["inquiries", ["POST"]],
+  ["analytics/pageview", ["POST"]],
+  ["admin/analytics/pageviews", ["GET"]],
   ["editorial/(news|social)", ["GET", "HEAD"]],
   ["admin/editorial/(social|settings)", ["GET", "PUT"]],
   [`admin/editorial/articles/${UUID}`, ["GET", "PUT"]],
@@ -104,7 +106,11 @@ async function proxy(request, context) {
     const value = request.headers.get(key);
     if (value) headers.set(key, value);
   }
-  const cookie = allowedCookies(request.headers.get("cookie"));
+  const isPageView=pathname==="analytics/pageview";
+  if(isPageView)for(const key of ["user-agent","purpose","sec-purpose","sec-fetch-site","sec-fetch-mode","sec-fetch-dest"]){
+    const value=request.headers.get(key);if(value)headers.set(key,value);
+  }
+  const cookie = allowedCookies(request.headers.get("cookie")).split("; ").filter(part=>!isPageView||part.startsWith("csrftoken=")).join("; ");
   if (cookie) headers.set("cookie", cookie);
   // Trust only the incoming server's own verified forwarding chain when
   // deployed behind a configured hosting proxy. Never copy client-supplied
@@ -124,7 +130,7 @@ async function proxy(request, context) {
         headers.set("content-length", length);
         body = request.body;
       } else {
-        const maximum = 2 * 1024 * 1024;
+        const maximum = isPageView?1024:2 * 1024 * 1024;
         if (length && Number(length) > maximum) return response(413, "Request is too large.");
         const reader = request.body.getReader(), chunks=[];
         let size=0;
